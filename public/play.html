@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b10" />
+  <title>Play Arcade Demos | QRmote</title>
+  <meta name="description" content="Scan a single QR code with 1 to 4 phones and play Neon Marble Labyrinth, Couch Bumper Arena, Neon Light-Cycles, or 3D Orbit Showcase instantly in your browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="QRmote" />
+  <meta property="og:url" content="https://qrmote.web.app/play" />
+  <meta property="og:title" content="QRmote Arcade — Play 4 live phone-controlled demos" />
+  <meta property="og:description" content="Scan one QR code on 1–4 phones to play Marble Labyrinth, Bumper Arena, Light-Cycles, or 3D Orbit right in your browser." />
+  <meta property="og:image" content="https://qrmote.web.app/assets/playing-qrmote.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="QRmote Arcade — Play 4 live phone-controlled demos" />
+  <meta name="twitter:description" content="Scan one QR code on 1–4 phones to play Marble Labyrinth, Bumper Arena, Light-Cycles, or 3D Orbit right in your browser." />
+  <meta name="twitter:image" content="https://qrmote.web.app/assets/playing-qrmote.jpg" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .arcade-shell {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 78px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .arcade-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .game-tabs {
+      display: inline-grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .game-tabs label {
+      position: relative;
+      cursor: pointer;
+    }
+    .game-tabs input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .game-tabs span {
+      display: block;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background-color 140ms ease-out, color 140ms ease-out;
+      white-space: nowrap;
+    }
+    .game-tabs input:checked + span {
+      background: var(--accent);
+      color: #04131a;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .broker-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      padding: 0 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+    .dot[data-state="connected"] { background: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+    .dot[data-state="connecting"],
+    .dot[data-state="reconnecting"] { background: #f59e0b; }
+
+    /* Main Stage + 4-Player QR Dock */
+    .arcade-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 268px;
+      gap: 18px;
+      align-items: start;
+    }
+    .arcade-grid > * { min-width: 0; }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #060910;
+      border-radius: 16px;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: grid;
+      place-items: center;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Native fullscreen & iOS pseudo-fullscreen: fill screen while preserving exact 16:9 aspect */
+    .canvas-frame:fullscreen,
+    .canvas-frame:-webkit-full-screen,
+    .canvas-frame.pseudo-fs {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      aspect-ratio: auto;
+      border-radius: 0;
+      border: none;
+      z-index: 100;
+      background: #05070c;
+    }
+
+    .canvas-frame:fullscreen #gameCanvas,
+    .canvas-frame:-webkit-full-screen #gameCanvas,
+    .canvas-frame.pseudo-fs #gameCanvas {
+      width: min(100vw, calc(100dvh * 16 / 9));
+      height: min(100dvh, calc(100vw * 9 / 16));
+    }
+
+    .fs-exit-btn {
+      display: none;
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(8, 11, 16, 0.78);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .canvas-frame:fullscreen .fs-exit-btn,
+    .canvas-frame:-webkit-full-screen .fs-exit-btn,
+    .canvas-frame.pseudo-fs .fs-exit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .controls-bar strong {
+      color: var(--ink);
+    }
+
+    /* 4-Player Scan-to-Join Dock */
+    .player-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .dock-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dock-title span {
+      font-weight: 500;
+      color: var(--ink-muted);
+      font-size: 0.8rem;
+    }
+
+    .join-qr-card {
+      border-radius: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      text-align: center;
+    }
+
+    .join-qr-card.full {
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .join-qr-box {
+      width: 162px;
+      height: 162px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 9px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .join-qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .join-qr-card.full .join-qr-box {
+      opacity: 0.42;
+      filter: grayscale(0.4);
+    }
+
+    .join-qr-caption {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      line-height: 1.4;
+    }
+
+    .join-qr-links {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .slot-card {
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 160ms ease-out;
+    }
+
+    .slot-card.connected {
+      border-color: var(--slot-color);
+      background: var(--surface-tint);
+    }
+
+    .slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
+
+    .slot-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink);
+    }
+
+    .slot-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--slot-color);
+      box-shadow: 0 0 8px var(--slot-color);
+    }
+
+    .slot-state {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .slot-card.connected .slot-state {
+      color: #86efac;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+    }
+
+    .slot-link {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .slot-link:hover { text-decoration: underline; }
+
+    .mini-toggle {
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .mini-toggle:hover { color: var(--ink); border-color: var(--accent); }
+    .mini-toggle.kick:hover { color: #ff8e75; border-color: rgba(255, 90, 54, 0.55); }
+
+    .wifi-warn {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: 0.85rem;
+    }
+    .wifi-warn.visible { display: block; }
+    .wifi-warn strong { color: #fffbeb; }
+
+    @media (max-width: 1020px) {
+      .arcade-grid { grid-template-columns: minmax(0, 1fr); }
+      .player-dock {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .dock-title,
+      .join-qr-card { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 600px) {
+      .arcade-shell { padding: 70px 14px 36px; }
+      .game-tabs { width: 100%; grid-template-columns: repeat(2, 1fr); }
+      .game-tabs span { padding: 8px 6px; text-align: center; font-size: 0.8rem; }
+      .player-dock { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header solid">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/logo.svg" alt="QRmote logo" width="32" height="32" />
+        <span>QR<span class="brand-accent">mote</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/">Overview</a>
+        <a href="/play" aria-current="page">Play</a>
+        <a href="/test">Live test</a>
+        <a href="/spec">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="arcade-shell">
+    <div class="arcade-toolbar">
+      <div class="game-tabs" role="radiogroup" aria-label="Select mini-game">
+        <label><input type="radio" name="game" value="marble" checked /><span>Marble Labyrinth</span></label>
+        <label><input type="radio" name="game" value="arena" /><span>Bumper Arena</span></label>
+        <label><input type="radio" name="game" value="cycles" /><span>Light-Cycles</span></label>
+        <label><input type="radio" name="game" value="showcase" /><span>3D Orbit</span></label>
+      </div>
+
+      <div class="toolbar-actions">
+        <span class="broker-pill">
+          <span class="dot" id="brokerDot" data-state="connecting"></span>
+          <span id="brokerText">Connecting…</span>
+        </span>
+        <button type="button" class="btn-secondary" id="restartBtn">Restart</button>
+        <button type="button" class="btn-secondary" id="muteBtn">Sound: On</button>
+        <button type="button" class="btn-secondary" id="fsBtn">Fullscreen</button>
+      </div>
+    </div>
+
+    <div class="wifi-warn" id="playWifiWarn" role="alert">
+      <strong>Can’t reach broker?</strong> Guest or office Wi-Fi often blocks game ports — try turning off <strong>Wi-Fi</strong> on both phones to use cellular.
+    </div>
+
+    <div class="arcade-grid">
+      <div class="stage-col">
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="gameCanvas" width="960" height="540"></canvas>
+          <button type="button" class="fs-exit-btn" id="fsExitBtn" aria-label="Exit fullscreen">Exit fullscreen</button>
+        </div>
+        <div class="controls-bar">
+          <div><strong id="gameTitle">Neon Marble Labyrinth:</strong> <span id="controlsHint"></span></div>
+          <span>Scan once: switching games auto-updates your phone layout</span>
+        </div>
+      </div>
+
+      <aside class="player-dock" aria-label="Scan QR code to join">
+        <div class="dock-title">
+          Join room
+          <span id="playerCountText">0 / 2 connected</span>
+        </div>
+        <div class="join-qr-card" id="joinQrCard">
+          <div class="join-qr-box" id="joinQrBox"></div>
+          <p class="join-qr-caption" id="joinQrCaption">Scan with any phone — auto-assigns P1–P2</p>
+          <div class="join-qr-links">
+            <a class="slot-link" id="joinQrLink" href="#" target="_blank" rel="noopener">Open /c in tab</a>
+          </div>
+        </div>
+        <div id="slotsContainer" style="display: contents;"></div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>QRmote Arcade · Built with pure HTML5 Canvas + mqtt-ws.js</span>
+      <div class="footer-links">
+        <a href="/">Overview</a>
+        <a href="/test">Live test host</a>
+        <a href="/spec">Protocol spec</a>
+        <a href="/llms.txt">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { QrmoteArcadeSession, ArcadeAudio } from './games/qrmote-session.js';
+    import { MarbleGame } from './games/marble.js';
+    import { BumperArenaGame } from './games/arena.js';
+    import { LightCyclesGame } from './games/cycles.js';
+    import { Showcase3DGame } from './games/showcase3d.js';
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasFrame = document.getElementById('canvasFrame');
+    const brokerDot = document.getElementById('brokerDot');
+    const brokerText = document.getElementById('brokerText');
+    const playerCountText = document.getElementById('playerCountText');
+    const joinQrCard = document.getElementById('joinQrCard');
+    const joinQrBox = document.getElementById('joinQrBox');
+    const joinQrCaption = document.getElementById('joinQrCaption');
+    const joinQrLink = document.getElementById('joinQrLink');
+    const slotsContainer = document.getElementById('slotsContainer');
+    const gameTitle = document.getElementById('gameTitle');
+    const controlsHint = document.getElementById('controlsHint');
+    const restartBtn = document.getElementById('restartBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const fsBtn = document.getElementById('fsBtn');
+    const fsExitBtn = document.getElementById('fsExitBtn');
+    const playWifiWarn = document.getElementById('playWifiWarn');
+    let playBrokerTimer = null;
+
+    // High-DPI logical 960x540 scaling
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = 960 * dpr;
+      canvas.height = 540 * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    const audio = new ArcadeAudio();
+    window.addEventListener('pointerdown', () => audio.unlock(), { once: false });
+    window.addEventListener('keydown', () => audio.unlock(), { once: false });
+
+    let activeGame = null;
+    let activeGameId = 'marble';
+
+    const session = new QrmoteArcadeSession({
+      onBrokerChange: (st) => {
+        brokerDot.dataset.state = st;
+        brokerText.textContent =
+          st === 'connected' ? 'Broker ready' :
+          st === 'reconnecting' ? 'Reconnecting…' : 'Connecting…';
+        if (st === 'connected') {
+          clearTimeout(playBrokerTimer);
+          playWifiWarn.classList.remove('visible');
+        } else {
+          clearTimeout(playBrokerTimer);
+          playBrokerTimer = setTimeout(() => {
+            if (session.mqtt.state !== 'connected') playWifiWarn.classList.add('visible');
+          }, 5500);
+        }
+      },
+      onPlayersChange: () => renderSlots(),
+      onRestart: () => {
+        audio.unlock();
+        audio.playBeep(true);
+        createGame(activeGameId);
+      },
+      onRestartVote: () => {
+        audio.unlock();
+        audio.playTurn();
+      },
+    });
+
+    function createGame(id) {
+      activeGameId = id;
+      session.clearRestartVotes();
+      if (id === 'arena') activeGame = new BumperArenaGame(session, audio);
+      else if (id === 'cycles') activeGame = new LightCyclesGame(session, audio);
+      else if (id === 'showcase') activeGame = new Showcase3DGame(session, audio);
+      else activeGame = new MarbleGame(session, audio);
+
+      const meta = activeGame.getMeta();
+      gameTitle.textContent = `${meta.title}:`;
+      controlsHint.textContent = meta.controls;
+      session.setGameConfig({
+        layout: meta.layout,
+        left: meta.left ?? null,
+        center: meta.center ?? null,
+        right: meta.right ?? null,
+        touchpad: meta.touchpad,
+        trackball: meta.trackball,
+        hwheel: meta.hwheel,
+        vwheel: meta.vwheel,
+        gyro: meta.gyro ?? false,
+        gyroGate: meta.gyroGate ?? '',
+        buttons: meta.buttons ?? null,
+        labels: meta.labels ?? null,
+        dpad: meta.dpad ?? 8,
+        rate: meta.rate ?? 40,
+        tapBuzz: meta.tapBuzz ?? true,
+        dpadStick: meta.dpadStick ?? true,
+        invertGyroY: meta.invertGyroY ?? false,
+        labelPrefix: meta.labelPrefix,
+      });
+
+      const radio = document.querySelector(`input[name="game"][value="${id}"]`);
+      if (radio) radio.checked = true;
+      renderSlots();
+    }
+
+    function makeQrSvg(url) {
+      if (typeof window.qrcode !== 'function') return '';
+      const qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      return qr.createSvgTag({ scalable: true, margin: 0 });
+    }
+
+    function renderSlots() {
+      const maxSlots = activeGameId === 'showcase' ? 1 : (activeGameId === 'marble' ? 2 : 4);
+      session.setMaxPlayers(maxSlots);
+      const connectedInGame = session.players.slice(0, maxSlots).filter((p) => p.connected).length;
+      const roomFull = connectedInGame >= maxSlots;
+      playerCountText.textContent = `${connectedInGame} / ${maxSlots} connected`;
+
+      const joinUrl = session.getJoinUrl();
+      if (joinQrBox.dataset.url !== joinUrl) {
+        joinQrBox.innerHTML = makeQrSvg(joinUrl);
+        joinQrBox.dataset.url = joinUrl;
+        joinQrLink.href = joinUrl;
+      }
+      joinQrCard.classList.toggle('full', roomFull);
+      joinQrCaption.textContent = roomFull
+        ? `Room full (${maxSlots}/${maxSlots}) — extra scans are politely rejected`
+        : (maxSlots === 1
+          ? 'Scan with your phone — locks to P1'
+          : `One QR for everyone — auto-assigns P1–P${maxSlots}`);
+
+      slotsContainer.innerHTML = '';
+      for (let i = 0; i < maxSlots; i++) {
+        const p = session.players[i];
+        const card = document.createElement('div');
+        card.className = `slot-card${p.connected ? ' connected' : ''}`;
+        card.style.setProperty('--slot-color', p.color);
+
+        const stateLabel = p.connected
+          ? (p.ownerId ? `#${p.ownerId}` : 'Connected')
+          : (i === 0 ? 'Waiting for scan' : (activeGameId === 'marble' ? 'Optional P2' : 'Bot'));
+
+        const head = document.createElement('div');
+        head.className = 'slot-head';
+
+        const idSpan = document.createElement('span');
+        idSpan.className = 'slot-id';
+        const swatch = document.createElement('span');
+        swatch.className = 'slot-swatch';
+        idSpan.appendChild(swatch);
+        idSpan.appendChild(document.createTextNode(p.name));
+
+        const rightBox = document.createElement('div');
+        rightBox.style.cssText = 'display:flex;align-items:center;gap:6px;';
+        const stateSpan = document.createElement('span');
+        stateSpan.className = 'slot-state';
+        stateSpan.textContent = stateLabel;
+        rightBox.appendChild(stateSpan);
+
+        if (p.connected) {
+          const kickBtn = document.createElement('button');
+          kickBtn.type = 'button';
+          kickBtn.className = 'mini-toggle kick';
+          kickBtn.title = `Disconnect ${p.name}`;
+          kickBtn.textContent = 'Kick';
+          kickBtn.addEventListener('click', () => {
+            session.kickPlayer(i, 'Disconnected by host');
+          });
+          rightBox.appendChild(kickBtn);
+        }
+
+        head.appendChild(idSpan);
+        head.appendChild(rightBox);
+        card.appendChild(head);
+        slotsContainer.appendChild(card);
+      }
+    }
+
+    document.querySelectorAll('input[name="game"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          audio.unlock();
+          createGame(r.value);
+        }
+      });
+    });
+
+    restartBtn.addEventListener('click', () => {
+      audio.unlock();
+      createGame(activeGameId);
+    });
+
+    muteBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.muted = !audio.muted;
+      muteBtn.textContent = audio.muted ? 'Sound: Off' : 'Sound: On';
+    });
+
+    function isGameFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || canvasFrame.classList.contains('pseudo-fs'));
+    }
+
+    function syncGameFsBtn() {
+      fsBtn.textContent = isGameFullscreen() ? 'Exit fullscreen' : 'Fullscreen';
+    }
+
+    async function enterGameFullscreen() {
+      const req = canvasFrame.requestFullscreen || canvasFrame.webkitRequestFullscreen;
+      let nativeOk = false;
+      if (req) {
+        try {
+          await req.call(canvasFrame);
+          nativeOk = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        } catch {}
+      }
+      if (nativeOk) {
+        try {
+          if (screen.orientation && typeof screen.orientation.lock === 'function') {
+            await screen.orientation.lock('landscape');
+          }
+        } catch {}
+      } else {
+        // Fallback for iOS Safari / browsers without Element.requestFullscreen
+        canvasFrame.classList.add('pseudo-fs');
+        document.body.style.overflow = 'hidden';
+      }
+      syncGameFsBtn();
+    }
+
+    async function exitGameFullscreen() {
+      if (canvasFrame.classList.contains('pseudo-fs')) {
+        canvasFrame.classList.remove('pseudo-fs');
+        document.body.style.overflow = '';
+      }
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        try { await exit.call(document); } catch {}
+      }
+      try {
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+          screen.orientation.unlock();
+        }
+      } catch {}
+      syncGameFsBtn();
+    }
+
+    fsBtn.addEventListener('click', () => {
+      if (isGameFullscreen()) exitGameFullscreen();
+      else enterGameFullscreen();
+    });
+    fsExitBtn.addEventListener('click', exitGameFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        try { screen.orientation?.unlock?.(); } catch {}
+      }
+      syncGameFsBtn();
+    });
+    document.addEventListener('webkitfullscreenchange', syncGameFsBtn);
+
+    // Respect optional ?g=marble|arena|cycles|showcase URL parameter
+    const qs = new URLSearchParams(window.location.search);
+    const initialGame = ['marble', 'arena', 'cycles', 'showcase'].includes(qs.get('g')) ? qs.get('g') : 'marble';
+    createGame(initialGame);
+
+    // Draw unanimous multiplayer restart vote pill when 2+ real phones are connected
+    function renderRestartVoteOverlay(ctx) {
+      const st = session.getRestartVoteStatus();
+      if (!st.active) return;
+      const votedSet = new Set(st.votedIds);
+      const count = st.realPlayers.length;
+      const w = Math.max(300, 175 + count * 64);
+      const h = 50;
+      const x = 480 - w / 2;
+      const y = 52;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.88)';
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 12px "Space Grotesk", sans-serif';
+      ctx.fillText(`Restart vote (${st.votedIds.length}/${count}) — all players press Restart`, 480, y + 19);
+
+      const chipW = 54;
+      const gap = 8;
+      const totalW = count * chipW + (count - 1) * gap;
+      let cx = 480 - totalW / 2;
+      for (const p of st.realPlayers) {
+        const voted = votedSet.has(p.id);
+        ctx.fillStyle = voted ? p.color : 'rgba(255, 255, 255, 0.08)';
+        ctx.beginPath();
+        ctx.roundRect(cx, y + 26, chipW, 17, 6);
+        ctx.fill();
+        ctx.fillStyle = voted ? '#04131a' : '#94a3b8';
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(voted ? `${p.name} ✓` : `${p.name} …`, cx + chipW / 2, y + 38);
+        cx += chipW + gap;
+      }
+      ctx.restore();
+    }
+
+    // Fixed-cap 60-144 fps animation loop
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (activeGame) {
+        activeGame.update(dt);
+        activeGame.render(ctx);
+        renderRestartVoteOverlay(ctx);
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+  <script>window.goatcounter = { path: (p) => p.split('?')[0] };</script>
+  <script data-goatcounter="https://qrmote.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

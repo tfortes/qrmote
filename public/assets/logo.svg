@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0d121a"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#1e293b" stroke-width="2"/>
+  <!-- Top-left QR finder square -->
+  <rect x="11" y="11" width="16" height="16" rx="4" stroke="#00e5ff" stroke-width="3.2"/>
+  <rect x="16.5" y="16.5" width="5" height="5" rx="1.2" fill="#00e5ff"/>
+  <!-- Top-right QR finder square -->
+  <rect x="37" y="11" width="16" height="16" rx="4" stroke="#00e5ff" stroke-width="3.2"/>
+  <rect x="42.5" y="16.5" width="5" height="5" rx="1.2" fill="#00e5ff"/>
+  <!-- Bottom-left D-pad cross (fused QR + controller motif) -->
+  <path d="M19 37v16M11 45h16" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Bottom-right 4-button diamond (coral + cyan accents) -->
+  <circle cx="45" cy="39" r="3" fill="#f8fafc"/>
+  <circle cx="45" cy="51" r="3" fill="#00e5ff"/>
+  <circle cx="39" cy="45" r="3" fill="#f8fafc"/>
+  <circle cx="51" cy="45" r="3" fill="#ff4d2e"/>
+</svg>

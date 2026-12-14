@@ -1,0 +1,11 @@
+# Firebase Hosting deploy cache
+.firebase/
+
+# Blender auto-backup files
+*.blend1
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

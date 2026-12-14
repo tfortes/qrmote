@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b10" />
+  <title>Page Not Found | QRmote</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .nf-wrap {
+      min-height: calc(100dvh - 88px);
+      display: grid;
+      place-items: center;
+      padding: 96px 24px 48px;
+    }
+    .nf-card {
+      width: min(460px, 100%);
+      padding: 36px 32px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .nf-code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      color: var(--accent);
+    }
+    .nf-card h1 {
+      font-size: 1.75rem;
+      letter-spacing: -0.025em;
+    }
+    .nf-card p {
+      color: var(--ink-muted);
+      font-size: var(--text-body);
+      max-width: 36ch;
+    }
+    .nf-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header solid">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/logo.svg" alt="QRmote logo" width="32" height="32" />
+        <span>QR<span class="brand-accent">mote</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/">Overview</a>
+        <a href="/play">Play</a>
+        <a href="/test">Live test</a>
+        <a href="/spec">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="nf-wrap">
+    <section class="nf-card">
+      <span class="nf-code">404</span>
+      <h1>Signal lost</h1>
+      <p>That page doesn’t exist on QRmote. Head back to the overview, jump into the arcade, or open the controller directly.</p>
+      <div class="nf-actions">
+        <a class="btn-primary" href="/">Go to overview</a>
+        <a class="btn-secondary" href="/play">Play demos</a>
+        <a class="btn-secondary" href="/c">Open /c</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

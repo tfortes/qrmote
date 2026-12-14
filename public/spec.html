@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b10" />
+  <title>Protocol &amp; Agent Spec | QRmote</title>
+  <meta name="description" content="Complete MQTT-over-WSS wire protocol, URL parameters, canonical single-character button codes, JSON schemas, and starter code for integrating QRmote." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="QRmote" />
+  <meta property="og:url" content="https://qrmote.web.app/spec" />
+  <meta property="og:title" content="QRmote Protocol &amp; AI Agent Integration Spec" />
+  <meta property="og:description" content="MQTT-over-WSS wire protocol, JSON schemas, canonical button codes, and JS/Python starter code for integrating QRmote into any game." />
+  <meta property="og:image" content="https://qrmote.web.app/assets/hero-stage.jpg?v=7" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="QRmote Protocol &amp; AI Agent Integration Spec" />
+  <meta name="twitter:description" content="MQTT-over-WSS wire protocol, JSON schemas, canonical button codes, and JS/Python starter code for integrating QRmote into any game." />
+  <meta name="twitter:image" content="https://qrmote.web.app/assets/hero-stage.jpg?v=7" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .spec-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 88px 24px 56px;
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 44px;
+      align-items: start;
+    }
+    .spec-shell > * { min-width: 0; }
+
+    .toc {
+      position: sticky;
+      top: 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-right: 1px solid var(--border);
+      padding-right: 20px;
+    }
+
+    .toc-title {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .toc a {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      padding: 3px 0;
+      transition: color 140ms ease-out;
+    }
+
+    .toc a:hover {
+      color: var(--accent);
+    }
+
+    .spec-content {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 44px;
+    }
+
+    .spec-head {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .spec-head h1 {
+      font-size: clamp(2rem, 3.8vw, 2.75rem);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      font-weight: 700;
+    }
+
+    .spec-head p {
+      color: var(--ink-muted);
+      max-width: 65ch;
+    }
+
+    .agent-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .agent-strip p {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      max-width: none;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .agent-strip strong {
+      color: var(--ink);
+    }
+
+    .copy-link-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .llms-link {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8125rem;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      transition: border-color 140ms ease-out;
+    }
+    .llms-link:hover {
+      border-color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .copy-icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-tint);
+      color: var(--ink-muted);
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      transition: color 140ms ease-out, border-color 140ms ease-out, background-color 140ms ease-out;
+    }
+    .copy-icon-btn:hover {
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+    .copy-icon-btn.copied {
+      color: var(--green);
+      border-color: rgba(34, 197, 94, 0.5);
+      background: var(--green-soft);
+    }
+    .copy-icon-btn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .doc-block {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-margin-top: 84px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .doc-block h2 {
+      font-size: var(--text-h2);
+      letter-spacing: -0.025em;
+      font-weight: 700;
+    }
+
+    .doc-block h3 {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 8px;
+    }
+
+    .doc-block p {
+      color: var(--ink-muted);
+      max-width: 68ch;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+
+    .rule-col {
+      border-top: 2px solid var(--border-strong);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rule-col h3 {
+      margin-top: 0;
+    }
+
+    .rule-col p {
+      font-size: var(--text-sm);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .spec-shell {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+        padding: 78px 18px 48px;
+      }
+      .toc {
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding-right: 0;
+        padding-bottom: 16px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+      }
+      .toc-title { width: 100%; margin-bottom: 0; }
+      .rules-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header solid">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/logo.svg" alt="QRmote logo" width="32" height="32" />
+        <span>QR<span class="brand-accent">mote</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/">Overview</a>
+        <a href="/play">Play</a>
+        <a href="/test">Live test</a>
+        <a href="/spec" aria-current="page">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="spec-shell">
+    <aside class="toc" aria-label="Specification sections">
+      <div class="toc-title">On this page</div>
+      <a href="#url-params">URL parameters</a>
+      <a href="#transport">MQTT-over-WSS &amp; cadence</a>
+      <a href="#buttons">Canonical button codes</a>
+      <a href="#schemas">JSON schemas</a>
+      <a href="#haptics">Haptics &amp; liveness</a>
+      <a href="#starter-code">Starter code (JS &amp; Python)</a>
+    </aside>
+
+    <div class="spec-content">
+      <div class="spec-head">
+        <h1>QRmote protocol &amp; integration spec</h1>
+        <p>Everything a human developer or AI coding agent needs to connect a game to <code>https://qrmote.web.app/c</code> over MQTT-over-WSS.</p>
+        <div class="agent-strip">
+          <p>
+            <strong>Pointing an AI agent at QRmote?</strong>
+            <span>Give it the plain-Markdown spec at</span>
+            <span class="copy-link-group">
+              <a class="llms-link" href="/llms.txt">https://qrmote.web.app/llms.txt</a>
+              <button type="button" class="copy-icon-btn" id="copyLinkBtn" title="Copy link" aria-label="Copy https://qrmote.web.app/llms.txt">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+              </button>
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <section class="doc-block" id="url-params">
+        <h2>URL parameters</h2>
+        <p>Keep QR codes tiny and fast to scan by passing only the connection parameters (<code>t</code>, and optionally <code>b</code> for a custom broker). Push layout, widgets (<code>left</code>/<code>center</code>/<code>right</code>), touchpad/trackball/gyro streams, 4-way/8-way D-pad, tap buzz, D-pad stick mirroring, gyro inversion, label, color, and debug settings anytime over <code>&lt;topic&gt;/cmd</code> as soon as the controller connects. Visiting <code>/?t=...</code> without <code>/c</code> automatically forwards to <code>/c</code>.</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Long / short</th>
+                <th>Default</th>
+                <th>Behavior &amp; valid values</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>topic</code> / <code>t</code></td><td><em>required</em></td><td>Base MQTT topic with trailing <code>/</code> stripped (e.g. <code>mygame-v1/7K4P9X</code>). Controller publishes to <code>&lt;topic&gt;/input</code> and subscribes to <code>&lt;topic&gt;/cmd</code>. Use 6 to 8 random alphanumeric characters per session.</td></tr>
+              <tr><td><code>broker</code> / <code>b</code></td><td><code>wss://broker.hivemq.com:8884/mqtt</code></td><td>Optional TLS WebSocket MQTT broker URL, or short preset alias: <code>hivemq</code> (<code>h</code>), <code>mosquitto</code> (<code>m</code>, <code>wss://test.mosquitto.org:8081</code>), or <code>emqx</code> (<code>e</code>, <code>wss://broker.emqx.io:8084/mqtt</code>). Any custom <code>wss://</code> broker URL is also accepted.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code-block">https://qrmote.web.app/c?t=mygame-v1/7K4P9X</div>
+        <p>Optional local-preview fallback overrides (<code>l</code>/<code>layout</code>, <code>left</code>, <code>center</code>, <code>right</code>, <code>gyro</code>, <code>touchpad</code>, <code>trackball</code>, <code>dpad</code>, <code>n</code>/<code>name</code>, <code>r</code>/<code>rumble</code>, <code>d</code>/<code>debug</code>) are accepted when opening <code>/c</code> standalone without a server, though production games should configure the controller via <code>&lt;topic&gt;/cmd</code>.</p>
+      </section>
+
+      <section class="doc-block" id="transport">
+        <h2>MQTT-over-WSS &amp; cadence rules</h2>
+        <div class="rules-grid">
+          <div class="rule-col">
+            <h3>Wire transport</h3>
+            <p>Negotiates WebSocket subprotocol <code>"mqtt"</code>, sends MQTT 3.1.1 <code>CONNECT</code> (protocol level <code>4</code>, clean session <code>0x02</code>, <code>25 s</code> keepalive, client ID <code>webpad_&lt;8 hex&gt;</code>), subscribes QoS <code>0</code> to <code>&lt;topic&gt;/cmd</code>, publishes QoS <code>0</code> to <code>&lt;topic&gt;/input</code>, and sends <code>PINGREQ (0xC0 0x00)</code> every <code>15 s</code>.</p>
+          </div>
+          <div class="rule-col">
+            <h3>Quantization &amp; throttling</h3>
+            <p>Axes quantize to <code>0.01</code> in <code>[-1.0, 1.0]</code> (<code>+X</code> right, <code>+Y</code> up). Continuous updates cap at a configurable <code>rate</code> (<strong>1–60 Hz</strong>, default <strong>40 Hz</strong>) with <strong>500 ms</strong> duplicate suppression and a <strong>600 ms</strong> idle heartbeat. Button presses/releases, stick releases, and settings changes bypass throttling immediately.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-block" id="buttons">
+        <h2>Canonical single-character button codes</h2>
+        <p>Active buttons are published in <code>b</code> as a sorted JSON array of single-character positional codes. Switching console skins on the phone never alters your game bindings.</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Position</th>
+                <th>PlayStation</th>
+                <th>Xbox</th>
+                <th>Switch / Retro</th>
+                <th>Minimal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>s</code></td><td>South (primary / jump)</td><td>✕ Cross</td><td>A</td><td>B</td><td>✕</td></tr>
+              <tr><td><code>e</code></td><td>East (secondary / back)</td><td>○ Circle</td><td>B</td><td>A</td><td>○</td></tr>
+              <tr><td><code>w</code></td><td>West (attack / action)</td><td>□ Square</td><td>X</td><td>Y</td><td>□</td></tr>
+              <tr><td><code>n</code></td><td>North (special)</td><td>△ Triangle</td><td>Y</td><td>X</td><td>△</td></tr>
+              <tr><td><code>u</code> <code>d</code> <code>l</code> <code>r</code></td><td>D-pad directions</td><td>Up / Down / Left / Right</td><td>Up / Down / Left / Right</td><td>Up / Down / Left / Right</td><td>hidden</td></tr>
+              <tr><td><code>1</code> <code>2</code></td><td>Left bumper / trigger</td><td>L1 / L2</td><td>LB / LT</td><td>L / ZL</td><td>hidden</td></tr>
+              <tr><td><code>3</code> <code>4</code></td><td>Right bumper / trigger</td><td>R1 / R2</td><td>RB / RT</td><td>R / ZR</td><td>hidden</td></tr>
+              <tr><td><code>-</code> <code>+</code></td><td>Center left / right</td><td>Create / Options</td><td>View / Menu</td><td>− / + (Select / Start)</td><td>hidden (<code>↩ Back</code> on <code>wheel</code>)</td></tr>
+              <tr><td><code>tp</code> (<code>tpl</code> / <code>tpr</code>)</td><td>Touchpad click / split tap</td><td>Touchpad tap / double-tap-hold</td><td>opt-in via <code>center</code></td><td>opt-in via <code>center</code></td><td>opt-in via <code>center</code></td></tr>
+              <tr><td><code>tb</code> / <code>wh</code> / <code>wv</code></td><td>Trackball / Wheel quick-tap</td><td colspan="4">Quick-tap (&lt; 190 ms, stationary) on placed <code>trackball</code>, <code>hwheel</code>, or <code>vwheel</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-block" id="schemas">
+        <h2>JSON message schemas</h2>
+        <p>Every <code>/input</code> packet is a complete stateless snapshot so dropped QoS 0 frames self-heal on the next update. On connect/reconnect, the controller sends <code>"hello": 1</code> so the game can immediately push its config over <code>/cmd</code>. Whenever the player changes settings on the phone, the controller includes <code>"cfg"</code> so the game stays in sync. On <code>/cmd</code>, every field is optional: omit any field you do not want to change.</p>
+        <div class="code-block">// Controller -&gt; Game (&lt;topic&gt;/input, QoS 0)
+{
+  "id": "k7p2",                // 4-char per-tab controller ID for collision guard, targeting (`to`), and single-QR multiplayer
+  "l": [-0.31, 0.53],          // [x, y] left stick / D-pad in [-1.0, 1.0], step 0.01 (+X right, +Y up)
+  "r": [0, 0],                 // [x, y] right stick in [-1.0, 1.0], step 0.01
+  "b": ["1", "s"],             // string[], sorted active codes (includes "tp"/"tpl"/"tpr", "tb", "wh", "wv" on widget taps)
+  "tp": [0.34, -0.18],         // optional: touchpad [x, y] (or [[x1,y1],[x2,y2]] for 2 fingers, or [dx,dy] in delta mode; [0,0] while held still, omitted on lift)
+  "tb": [0.42, -0.15],         // optional: independent 3D trackball [vx, vy] ("vel") or [dx, dy] ("delta") when trackball widget is placed
+  "wh": 14.00,                 // optional: horizontal milled scroll wheel cumulative detent units (present when "hwheel" is placed)
+  "wv": -3.00,                 // optional: vertical milled scroll wheel cumulative detent units (present when "vwheel" is placed)
+  "g": [-0.14, 0.06, 0],       // optional: independent gyro [yaw, pitch, roll] in "rate" mode or [x, y] in "tilt" mode (when /cmd gyro is enabled)
+  "hello": 1,                  // optional: protocol version (1), sent on connect/reconnect/topic-redirect to trigger /cmd config
+  "cfg": {                     // optional: sent on hello and whenever the user changes phone settings
+    "layout": "ps",
+    "gyro": false,
+    "touchpad": "abs",
+    "trackball": false,
+    "dpad": 8,
+    "rate": 40,
+    "tapBuzz": true,
+    "dpadStick": true,
+    "invertGyroY": false
+  }
+}
+
+// Game -&gt; Controller (&lt;topic&gt;/cmd, QoS 0) — single unified partial-patch message (send anytime)
+{
+  "to": "k7p2",                // optional target controller `id` (string or string[]); non-matching phones ignore this /cmd
+  "topic": "mygame-v1/7K4P9X/p2",// optional in-place base-topic redirect (switches sub/pub on the same WebSocket, then sends hello: 1)
+  "kick": "Slot in use",       // optional boolean or reason string: cleanly disconnects the phone (no auto-reconnect) and shows a Reconnect prompt
+  "prompt": {                  // optional modal dialog (false/null dismisses; button taps emit their code in `b`)
+    "title": "Controller in use",
+    "text": "Replace P1 as the active controller?",
+    "buttons": { "+": "Take over", "-": "Cancel" }
+  },
+  "layout": "ps",              // preset theme &amp; defaults: ps | xbox | switch | retro | mini | trackball | gyro | wheel | trackpad
+  "left": ["dpad", "stick"],   // optional 0, 1 (centered), or 2 [top-outer, bottom-inner]: stick | dpad | trackball | hwheel | vwheel | gyro (HUD)
+  "center": ["touchpad", "sys"], // optional 0, 1, or 2 stacked center widgets: touchpad | trackball | hwheel | vwheel | gyro (HUD) | sys (enlarges if left &amp; right are [])
+  "right": ["face", "stick"],  // optional 0, 1 (centered), or 2 [top-outer, bottom-inner]: face | stick | trackball | hwheel | vwheel
+  "touchpad": "abs",           // optional touchpad behavior (`tp`): "abs" (1-2 pt) | "delta" (trackpad; [0,0] while held) | "split" (L/R tap tpl/tpr) | false
+  "trackball": "vel",          // optional trackball output (`tb`): "vel" (inertial velocity, default) | "delta" (per-frame delta) | false
+  "hwheel": { "detent": 1, "step": 0.45, "friction": 5.5, "label": "GAMES", "pos": 0, "min": null, "max": null }, // optional hwheel tuning (or false to remove); same for "vwheel"
+  "gyro": "rate",              // optional gyro stream on `g` (never hijacks `l`): "rate" (3-axis aim) | "tilt" (2-axis gravity) | false
+  "gyroGate": "",              // optional ratchet gate for `g`: "" (always on) | "r" (hold R stick) | "tp" (touch pad)
+  "buttons": {                 // optional full visible button map (omitted codes hide; icon or "↩ Back" icon+text auto-render crisp SVGs)
+    "w": "◀", "e": "▶", "s": "Zoom", "n": "🔍", "-": "↩ Back", "+": "↺"
+  },
+  "labels": { "+": "↺" },      // optional partial label override ("" or null hides; common Unicode icons auto-render as crisp SVGs)
+  "dpad": 4,                   // 4 (cardinal only, no diagonals) | 8 (with diagonals)
+  "rate": 60,                  // integer 1..60 Hz max continuous update rate (default 40)
+  "tapBuzz": true,             // boolean: built-in local tap buzz on buttons/D-pad
+  "dpadStick": true,           // boolean: mirror D-pad presses onto l: [x, y]
+  "invertGyroY": false,        // boolean: invert vertical tilt axis in gyro tilt mode
+  "debug": false,              // boolean: show/hide developer tools in phone settings drawer
+  "color": "#00e5ff",          // #RGB or #RRGGBB accent color
+  "label": "P1 · 3D Orbit",    // updates live green indicator text (textContent only, max 32 chars)
+  "rumble": "hit",             // "tick" | "hit" | "heavy" | "boom" | "stop"
+  "vibrate": [40, 30, 80]      // custom ms pattern or 0 to cancel (clamped &lt;=1000ms, &lt;=10 segments)
+}</div>
+      </section>
+
+      <section class="doc-block" id="haptics">
+        <h2>Haptics &amp; liveness recommendations</h2>
+        <div class="rules-grid">
+          <div class="rule-col">
+            <h3>Android vs. iOS rumble</h3>
+            <p>Android browsers execute hardware vibration via <code>navigator.vibrate()</code> after the player's first tap. Because iOS WebKit does not implement the Vibration API, QRmote falls back to a crisp screen-edge flash, subtle shake, and optional Web Audio thump on iPhone. Best practice: reserve <code>/cmd</code> rumble for game-world events (hits, pickups, crashes) rather than echoing routine button taps or turns back over the network.</p>
+          </div>
+          <div class="rule-col">
+            <h3>Game-side liveness watchdog</h3>
+            <p>Set a <strong>1500 ms to 2000 ms</strong> timeout on your receiver. If no <code>/input</code> packet arrives within that window (exceeding the 600 ms heartbeat), zero all axes and clear held buttons so characters halt safely. You can test recovery locally on <code>/test</code> or via the phone's <code>Drop link (3s)</code> button when <code>debug: true</code> is enabled.</p>
+          </div>
+          <div class="rule-col">
+            <h3>Collision guard &amp; single-QR lobbies</h3>
+            <p>Every <code>/input</code> packet carries a 4-char tab <code>id</code>. Lock a 1-player slot to the first <code>id</code> and reject extra scanners with <code>{"to": otherId, "kick": "Slot in use"}</code>, or ask before handing over with <code>{"to": otherId, "prompt": {"title": "Controller in use", "text": "Replace P1?", "buttons": {"+": "Take over", "-": "Cancel"}}}</code> (then kick P1 on <code>+</code> or kick the challenger on <code>-</code>). For 2–4 players, display one lobby QR and redirect each joining <code>id</code> in-place via <code>{"to": id, "topic": "&lt;room&gt;/p2", "color": "#ff5a36", "label": "P2"}</code>.</p>
+          </div>
+          <div class="rule-col">
+            <h3>Security &amp; payload limits</h3>
+            <p>Public MQTT brokers are unauthenticated — generate at least <strong>6 random characters</strong> per room topic (or pass a private <code>wss://</code> broker via <code>&amp;b=</code>). <code>/c</code> enforces <code>wss://</code>-only brokers, drops <code>/cmd</code> payloads over <strong>4 KB</strong> (8 KB MQTT packet cap), rate-limits to <strong>24 cmds/s</strong> (80 ms rumble cooldown, 500 ms redirect cooldown), restricts <code>topic</code> redirects to the initial QR topic namespace, strips control/BiDi characters, and renders all remote strings safely via <code>textContent</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-block" id="starter-code">
+        <h2>Starter receiver code</h2>
+        <h3>Browser / JavaScript (zero dependencies via CORS-enabled module)</h3>
+        <div class="code-block">import { MqttWssClient } from 'https://qrmote.web.app/mqtt-ws.js';
+
+const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+const topic  = `mygame-v1/${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+const qrUrl  = `https://qrmote.web.app/c?t=${topic}`;
+
+const input = { lx: 0, ly: 0, rx: 0, ry: 0, buttons: new Set(), connected: false, ownerId: null };
+let lastMsgAt = 0;
+
+const sendCmd = (patch) =&gt; client.publish(`${topic}/cmd`, JSON.stringify(patch));
+
+const client = new MqttWssClient({
+  brokerUrl: BROKER,
+  clientIdPrefix: 'game_',
+  onMessage: (_t, raw) =&gt; {
+    if (raw.length &gt; 2048) return;
+    const msg = JSON.parse(raw);
+    const id = typeof msg.id === 'string' &amp;&amp; /^[a-zA-Z0-9_-]{1,16}$/.test(msg.id) ? msg.id : null;
+    if (input.connected &amp;&amp; input.ownerId &amp;&amp; id &amp;&amp; id !== input.ownerId) {
+      sendCmd({ to: id, kick: 'Controller slot is already in use' });
+      return;
+    }
+    const wasConnected = input.connected;
+    if (id) input.ownerId = id;
+    input.lx = Math.max(-1, Math.min(1, Number(msg.l?.[0]) || 0));
+    input.ly = Math.max(-1, Math.min(1, Number(msg.l?.[1]) || 0));
+    input.rx = Math.max(-1, Math.min(1, Number(msg.r?.[0]) || 0));
+    input.ry = Math.max(-1, Math.min(1, Number(msg.r?.[1]) || 0));
+    input.buttons = new Set(Array.isArray(msg.b) ? msg.b.slice(0, 32) : []);
+    input.connected = true;
+    lastMsgAt = performance.now();
+
+    if (!wasConnected || msg.hello) {
+      sendCmd({ layout: 'mini', dpad: 8, label: 'MyGame', color: '#00e5ff' });
+    }
+  },
+});
+client.subscribe(`${topic}/input`);
+client.connect();
+
+setInterval(() =&gt; {
+  if (input.connected &amp;&amp; performance.now() - lastMsgAt &gt; 1500) {
+    input.lx = input.ly = input.rx = input.ry = 0;
+    input.buttons.clear();
+    input.connected = false;
+    input.ownerId = null;
+  }
+}, 250);
+
+const rumble = (preset = 'hit') =&gt; sendCmd({ rumble: preset });</div>
+
+        <h3>Python (<code>pip install paho-mqtt</code>)</h3>
+        <div class="code-block">import json, re, time, paho.mqtt.client as mqtt
+
+TOPIC = "mygame-v1/7K4P9X"
+# QR URL: https://qrmote.web.app/c?t=mygame-v1/7K4P9X
+SAFE_ID = re.compile(r"^[a-zA-Z0-9_-]{1,16}$")
+state = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0, "b": set(), "owner_id": None, "last_ts": 0.0}
+
+def on_connect(client, _ud, _flags, _rc, _props=None):
+    client.subscribe(f"{TOPIC}/input", qos=0)
+
+def on_message(client, _ud, msg):
+    if len(msg.payload) &gt; 2048:
+        return
+    data = json.loads(msg.payload.decode("utf-8"))
+    now = time.monotonic()
+    cid = data.get("id") if isinstance(data.get("id"), str) and SAFE_ID.match(data["id"]) else None
+    is_live = state["owner_id"] and (now - state["last_ts"] &lt;= 1.5)
+    if is_live and cid and cid != state["owner_id"]:
+        client.publish(f"{TOPIC}/cmd", json.dumps({"to": cid, "kick": "Controller slot is already in use"}), qos=0)
+        return
+    if cid:
+        state["owner_id"] = cid
+    l_stick = data.get("l", [0.0, 0.0])
+    r_stick = data.get("r", [0.0, 0.0])
+    state["lx"] = max(-1.0, min(1.0, float(l_stick[0])))
+    state["ly"] = max(-1.0, min(1.0, float(l_stick[1])))
+    state["rx"] = max(-1.0, min(1.0, float(r_stick[0])))
+    state["ry"] = max(-1.0, min(1.0, float(r_stick[1])))
+    state["b"]  = set(data.get("b", [])[:32])
+    state["last_ts"] = now
+
+    if data.get("hello") or not is_live:
+        cfg = {"layout": "retro", "dpad": 4, "label": "MyGame", "color": "#00e5ff"}
+        client.publish(f"{TOPIC}/cmd", json.dumps(cfg), qos=0)
+
+client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, transport="websockets")
+client.tls_set()
+client.ws_set_options(path="/mqtt")
+client.on_connect = on_connect
+client.on_message = on_message
+client.connect("broker.hivemq.com", 8884, keepalive=25)
+client.loop_start()</div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>QRmote protocol specification</span>
+      <div class="footer-links">
+        <a href="/">Overview</a>
+        <a href="/test">Live test host</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/c">Open /c</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+    const ICON_COPY = copyLinkBtn.innerHTML;
+    const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    let copyTimer = null;
+
+    copyLinkBtn.addEventListener('click', async () => {
+      const url = `${window.location.origin}/llms.txt`;
+      try {
+        await navigator.clipboard.writeText(url);
+        copyLinkBtn.innerHTML = ICON_CHECK;
+        copyLinkBtn.classList.add('copied');
+        copyLinkBtn.title = 'Copied!';
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+          copyLinkBtn.innerHTML = ICON_COPY;
+          copyLinkBtn.classList.remove('copied');
+          copyLinkBtn.title = 'Copy link';
+        }, 1600);
+      } catch {}
+    });
+  </script>
+  <script>window.goatcounter = { path: (p) => p.split('?')[0] };</script>
+  <script data-goatcounter="https://qrmote.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

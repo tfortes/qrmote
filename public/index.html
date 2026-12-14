@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b10" />
+  <title>QRmote | Phone Game Controller via QR Code</title>
+  <meta name="description" content="Open-source zero-install mobile web game controller over MQTT-over-WSS. Scan a QR code on any phone to control desktop, browser, or TV games." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="QRmote" />
+  <meta property="og:url" content="https://qrmote.web.app/" />
+  <meta property="og:title" content="QRmote — Scan a code. Play from any phone." />
+  <meta property="og:description" content="Turn any smartphone browser into a low-latency game controller with one QR code and a single MQTT topic. No app store, no pairing, no backend." />
+  <meta property="og:image" content="https://qrmote.web.app/assets/hero-stage.jpg?v=7" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="QRmote — Scan a code. Play from any phone." />
+  <meta name="twitter:description" content="Zero-install mobile web game controller over MQTT-over-WSS. 9 layouts, custom /cmd widgets, haptics, and single-QR multiplayer." />
+  <meta name="twitter:image" content="https://qrmote.web.app/assets/hero-stage.jpg?v=7" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <script>
+    // Backwards-compatible fallback: if a game points at /?t=... without /c, forward immediately
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      if (p.has('t') || p.has('topic')) {
+        window.location.replace('/c' + window.location.search);
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    /* Full-bleed dark studio hero */
+    .hero {
+      position: relative;
+      width: 100%;
+      min-height: min(92dvh, 820px);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      background: #080b10;
+    }
+
+    .hero-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 70% center;
+      pointer-events: none;
+    }
+
+    /* Directional contrast scrim keeping the left headline crisp and the phone visual bright */
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(8, 11, 16, 0.92) 0%, rgba(8, 11, 16, 0.72) 45%, rgba(8, 11, 16, 0.14) 100%),
+        linear-gradient(180deg, rgba(8, 11, 16, 0.55) 0%, transparent 22%, transparent 78%, #080b10 100%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 120px 24px 72px;
+    }
+
+    .hero-copy {
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 22px;
+    }
+
+    .hero h1 {
+      font-size: clamp(3rem, 6.6vw, 5.2rem);
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .hero p {
+      font-size: var(--text-body);
+      color: #cbd5e1;
+      max-width: 44ch;
+      line-height: 1.6;
+    }
+
+    /* Editorial Sections */
+    .section {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 72px 24px;
+    }
+
+    .section h2 {
+      font-size: var(--text-h2);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .section p {
+      color: var(--ink-muted);
+      max-width: 60ch;
+    }
+
+    /* Asymmetric split: How it works + QR scan image */
+    .flow-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 48px;
+      align-items: center;
+    }
+    .flow-split > * { min-width: 0; }
+
+    .flow-steps {
+      list-style: none;
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .flow-steps li {
+      border-left: 2px solid var(--border-strong);
+      padding-left: 18px;
+      transition: border-color 160ms ease-out;
+    }
+
+    .flow-steps li:hover {
+      border-left-color: var(--accent);
+    }
+
+    .flow-steps h3 {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .flow-steps p {
+      font-size: var(--text-body);
+      color: var(--ink-muted);
+    }
+
+    .framed-photo {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      display: block;
+      object-fit: cover;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Full-width Console Layouts Stage */
+    .layouts-stage {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .layouts-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    /* Interactive 1-at-a-time Layout & Mode Carousel */
+    .carousel-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .carousel-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .carousel-tab {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+    }
+
+    .carousel-tab:hover {
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .carousel-tab[aria-selected="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #04131a;
+    }
+
+    .carousel-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      border: 1px solid var(--border-strong);
+      background: #060910;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      user-select: none;
+      touch-action: pan-y;
+    }
+
+    .carousel-slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 240ms ease-out;
+    }
+
+    .carousel-slide.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .carousel-slide img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .carousel-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 4;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(8, 11, 18, 0.72);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: border-color 140ms ease-out, background-color 140ms ease-out, transform 140ms ease-out;
+    }
+
+    .carousel-nav:hover {
+      border-color: var(--accent);
+      background: rgba(12, 18, 28, 0.9);
+    }
+
+    .carousel-nav:active {
+      transform: translateY(-50%) scale(0.93);
+    }
+
+    .carousel-nav.prev { left: 16px; }
+    .carousel-nav.next { right: 16px; }
+    .carousel-nav svg { width: 20px; height: 20px; }
+
+    .carousel-counter {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      z-index: 4;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(8, 11, 18, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: var(--ink-muted);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .carousel-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+    }
+
+    .carousel-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .carousel-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .carousel-info h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .carousel-param {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.26);
+      color: var(--accent);
+    }
+
+    .carousel-info p {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.5;
+      max-width: 62ch;
+    }
+
+    /* Real-world Play Showcase (alternating split: photo left, copy right) */
+    .play-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.9fr);
+      gap: 48px;
+      align-items: center;
+    }
+    .play-split > * { min-width: 0; }
+
+    .play-media-wrap {
+      position: relative;
+      border-radius: 16px;
+    }
+
+    .play-media-wrap::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      border-radius: 24px;
+      background: radial-gradient(75% 75% at 55% 65%, rgba(0, 229, 255, 0.14), rgba(255, 165, 92, 0.06) 52%, transparent 78%);
+      filter: blur(18px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .play-media-wrap .framed-photo {
+      position: relative;
+      z-index: 1;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border-color: var(--border-strong);
+    }
+
+    .play-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 26px;
+    }
+
+    .play-actions .btn-secondary {
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: var(--text-body);
+    }
+
+    /* Engine & AI Agent Split */
+    .dev-stage {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .dev-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      gap: 44px;
+      align-items: start;
+    }
+    .dev-split > * { min-width: 0; }
+
+    .site-footer {
+      margin-top: 0;
+    }
+
+    .dev-points {
+      list-style: none;
+      margin: 22px 0 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dev-points li {
+      color: var(--ink-muted);
+      padding-left: 16px;
+      position: relative;
+    }
+
+    .dev-points li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .dev-points strong {
+      color: var(--ink);
+    }
+
+    .spec-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .spec-caption {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .spec-caption a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .inline-link {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .inline-link:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 960px) {
+      .flow-split,
+      .play-split,
+      .dev-split {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
+      }
+      .layout-list {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .hero::after {
+        background:
+          linear-gradient(180deg, rgba(8, 11, 16, 0.72) 0%, rgba(8, 11, 16, 0.84) 55%, #080b10 100%);
+      }
+      .hero-media {
+        object-position: center;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .hero { min-height: 76dvh; }
+      .hero-inner { padding: 100px 18px 56px; }
+      .section { padding: 52px 18px; }
+      .carousel-nav { width: 38px; height: 38px; }
+      .carousel-nav.prev { left: 10px; }
+      .carousel-nav.next { right: 10px; }
+      .carousel-meta { padding: 14px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header" id="siteHeader">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/logo.svg" alt="QRmote logo" width="32" height="32" />
+        <span>QR<span class="brand-accent">mote</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/" aria-current="page">Overview</a>
+        <a href="/play">Play</a>
+        <a href="/test">Live test</a>
+        <a href="/spec">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Full-Bleed Studio Hero -->
+    <section class="hero" aria-label="Introduction">
+      <img class="hero-media" src="/assets/hero-stage.jpg?v=7" alt="Matte-black smartphone floating over a dark studio table displaying the real QRmote PlayStation web controller layout" />
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1>Scan a code. Play from any phone.</h1>
+          <p>Turn any smartphone browser into a low-latency game controller with one QR code and a single MQTT topic. No app store, no pairing, no backend.</p>
+          <a class="btn-primary" href="/play">Play 4 live demos</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section" aria-labelledby="how-heading">
+      <div class="flow-split">
+        <div>
+          <h2 id="how-heading">From QR scan to live input in under a second</h2>
+          <p>QRmote runs entirely as a lightweight static page at <a class="inline-link" href="/c"><code>qrmote.web.app/c</code></a>. Your game stays in control of the session topic, starting layout, and haptics.</p>
+          <ol class="flow-steps">
+            <li>
+              <h3>Render a compact QR code</h3>
+              <p>Use URL params to set your game-specific topic and an optional broker, such as <code>qrmote.web.app/c?t=mygame/AB12CD</code> for a minimal, fast-scanning QR code.</p>
+            </li>
+            <li>
+              <h3>Stream inputs at up to 60 Hz</h3>
+              <p>The phone connects over MQTT-over-WSS, sends a <code>hello</code> handshake with its controller ID, and streams sticks, touchpad, trackball, scroll wheels, gyro, and instant button presses.</p>
+            </li>
+            <li>
+              <h3>Push config and haptics anytime</h3>
+              <p>Publish partial JSON patches to <code>&lt;topic&gt;/cmd</code> to set layout, custom widgets, button icons, update rate, 4-way/8-way D-pad, prompts, color, label, or rumble at any point.</p>
+            </li>
+          </ol>
+        </div>
+        <img class="framed-photo" src="/assets/qr-scan-flow.jpg?v=2" alt="Smartphone scanning a glowing QR code displayed on a dark gaming monitor" style="aspect-ratio: 3 / 2;" />
+      </div>
+    </section>
+
+    <!-- Console-Inspired Layouts & Modes Carousel -->
+    <section class="layouts-stage" aria-labelledby="layouts-heading">
+      <div class="section">
+        <div class="layouts-head">
+          <div>
+            <h2 id="layouts-heading">Nine default layouts, plus custom <code>/cmd</code></h2>
+            <p>Pick an iconic console layout or a focused single-widget surface anytime from the gear menu, or compose custom layouts live from your game over <code>/cmd</code>.</p>
+          </div>
+        </div>
+
+        <div class="carousel-shell" id="layoutCarousel" tabindex="0" aria-roledescription="carousel" aria-label="Controller layouts and steering modes">
+          <div class="carousel-tabs" role="tablist" aria-label="Choose a layout or mode">
+            <button type="button" class="carousel-tab" role="tab" aria-selected="true" data-slide="0">PlayStation</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="1">Xbox</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="2">Switch</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="3">Retro</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="4">Minimal</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="5">Trackball</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="6">Gyro</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="7">Wheel</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="8">Trackpad</button>
+            <button type="button" class="carousel-tab" role="tab" aria-selected="false" data-slide="9">Custom</button>
+          </div>
+
+          <div class="carousel-stage" id="carouselStage">
+            <div class="carousel-slide active"><img src="/assets/layouts/ps.jpg?v=7" alt="Smartphone displaying the QRmote PlayStation controller layout with center touchpad" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/xbox.jpg?v=7" alt="Smartphone displaying the QRmote Xbox controller layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/switch.jpg?v=8" alt="Smartphone displaying the QRmote Switch controller layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/retro.jpg?v=7" alt="Smartphone displaying the QRmote Retro controller layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/mini.jpg?v=8" alt="Smartphone displaying the QRmote Minimal controller layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/trackball.jpg?v=8" alt="Smartphone displaying the QRmote independent 3D Trackball layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/gyro.jpg?v=8" alt="Smartphone displaying the QRmote Gyro Attitude HUD layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/wheel.jpg?v=8" alt="Smartphone displaying the QRmote milled Scroll Wheel layout with Back button" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/trackpad.jpg?v=8" alt="Smartphone displaying the QRmote full-screen Trackpad layout" loading="lazy" /></div>
+            <div class="carousel-slide"><img src="/assets/layouts/custom.jpg?v=7" alt="Smartphone displaying a fully customized QRmote layout with custom shoulders, action labels, and crisp vector icons" loading="lazy" /></div>
+
+            <button type="button" class="carousel-nav prev" id="carouselPrev" aria-label="Previous layout">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button type="button" class="carousel-nav next" id="carouselNext" aria-label="Next layout">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+            <div class="carousel-counter" id="carouselCounter">1 / 10</div>
+          </div>
+
+          <div class="carousel-meta">
+            <div class="carousel-info">
+              <div class="carousel-title-row">
+                <h3 id="carouselTitle">PlayStation layout</h3>
+                <span class="carousel-param" id="carouselParam">/c?l=ps</span>
+              </div>
+              <p id="carouselDesc">Symmetrical twin sticks, segmented D-pad, shoulder triggers, and colored geometric face buttons.</p>
+            </div>
+            <a class="btn-primary" id="carouselLink" href="/c?l=ps">Try in /c</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-World Play Showcase -->
+    <section class="section" aria-labelledby="play-showcase-heading">
+      <div class="play-split">
+        <div class="play-media-wrap">
+          <img class="framed-photo" src="/assets/playing-qrmote.jpg" alt="Player wearing headphones playing a desktop game using the QRmote controller on her smartphone" width="1024" height="576" loading="lazy" />
+        </div>
+        <div>
+          <h2 id="play-showcase-heading">Pick up and play on any screen</h2>
+          <p>Whether you're testing a desktop prototype, playing a browser arcade, or running couch multiplayer on a living-room TV, every player already has a controller in their pocket.</p>
+          <ul class="dev-points">
+            <li><strong>Responsive touch &amp; haptics:</strong> Multi-touch thumbsticks, triggers, gyro aim, and rumble feedback straight from the mobile browser.</li>
+            <li><strong>Zero installs, any device:</strong> Works across iOS and Android browsers with desktop monitors, laptops, and big screens.</li>
+            <li><strong>One-QR multiplayer:</strong> Share a single room QR code and auto-assign players (<code>P1</code>–<code>P4</code>) with custom colors, badges, and collision protection.</li>
+          </ul>
+          <div class="play-actions">
+            <a class="btn-primary" href="/play">Try 4 live games</a>
+            <a class="btn-secondary" href="/test">Open live test host</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Engine-Agnostic & AI-Agent Ready -->
+    <section class="dev-stage" aria-labelledby="engine-heading">
+      <div class="section">
+        <div class="dev-split">
+          <div>
+            <h2 id="engine-heading">Built for every engine and ready for AI agents</h2>
+            <p>Because QRmote speaks standard MQTT 3.1.1 over WebSockets with compact JSON payloads, you can integrate it in 20 lines of JavaScript, Python, Godot, Unity, C++, or Rust.</p>
+            <ul class="dev-points">
+              <li><strong>Single-character button codes:</strong> Compass keys (<code>s</code>, <code>e</code>, <code>w</code>, <code>n</code>) keep bindings identical across console skins.</li>
+              <li><strong>Built-in liveness heartbeat:</strong> A 600 ms idle pulse lets games detect dropped phones cleanly and zero inputs automatically.</li>
+              <li><strong>Machine-readable spec:</strong> Point any coding agent to <code>/llms.txt</code> to scaffold a complete QRmote game receiver.</li>
+            </ul>
+            <a class="btn-primary" href="/spec">Read protocol spec</a>
+          </div>
+
+          <div class="spec-preview">
+            <div class="spec-caption">
+              <span>Wire payload example</span>
+              <a href="/llms.txt">Open /llms.txt</a>
+            </div>
+            <div class="code-block">// Controller to Game (&lt;topic&gt;/input, QoS 0)
+{"id":"k7p2","l":[-0.31,0.53],"r":[0,0],"b":["1","s"]}
+
+// Game to Controller (&lt;topic&gt;/cmd, QoS 0 — send any subset of fields)
+{"layout":"retro","dpad":4,"color":"#00e5ff","label":"P1","rumble":"hit"}</div>
+            <div class="code-block">// Zero-dependency browser import (CORS enabled)
+import { MqttWssClient } from 'https://qrmote.web.app/mqtt-ws.js';</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>QRmote open-source mobile web game controller</span>
+      <div class="footer-links">
+        <a href="/play">Play arcade</a>
+        <a href="/test">Live test host</a>
+        <a href="/spec">Protocol spec</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/c">Open /c</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const header = document.getElementById('siteHeader');
+    function onScroll() {
+      header.classList.toggle('scrolled', window.scrollY > 24);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    const SLIDES = [
+      {
+        title: 'PlayStation layout',
+        href: '/c?l=ps',
+        desc: 'Symmetrical twin sticks, segmented D-pad, shoulder triggers, and colored geometric face buttons.',
+      },
+      {
+        title: 'Xbox layout',
+        href: '/c?l=xbox',
+        desc: 'Asymmetrical left stick, dish D-pad, glossy A/B/X/Y face buttons, and full triggers.',
+      },
+      {
+        title: 'Switch layout',
+        href: '/c?l=switch',
+        desc: 'Switch Pro ergonomics with neon-edge trim, cross D-pad, and Switch face button order (B/A/Y/X).',
+      },
+      {
+        title: 'Retro layout',
+        href: '/c?l=retro',
+        desc: 'Oversized classic cross D-pad, four large lavender/violet action buttons, and L/R bumpers.',
+      },
+      {
+        title: 'Minimal layout',
+        href: '/c?l=mini',
+        desc: 'One centered analog thumbstick and four clean action buttons (△ ○ ✕ □) with an open center for instant pick-up-and-play.',
+      },
+      {
+        title: 'Trackball layout',
+        href: '/c?l=trackball',
+        desc: 'Independent 3D rolling orb (tb: vel or delta, plus tap-to-click) paired with four action buttons — or placeable on left, center, or right.',
+      },
+      {
+        title: 'Gyro layout',
+        href: '/c?l=gyro',
+        desc: 'Independent 3-axis rate aim or gimbal-lock-free tilt (g) with a circular attitude indicator HUD and four action buttons.',
+      },
+      {
+        title: 'Scroll Wheel layout',
+        href: '/c?l=wheel',
+        desc: 'Full-stage milled horizontal scroll drum (wh) with local detent snapping, tick haptics, tap-to-click, and a Back pill below.',
+      },
+      {
+        title: 'Trackpad layout',
+        href: '/c?l=trackpad',
+        desc: 'Full-screen wireless trackpad (tp: delta) with tap-to-click and double-tap-and-hold for cursor and remote apps.',
+      },
+      {
+        title: 'Custom layout',
+        href: '/test?preset=custom',
+        param: 'via <topic>/cmd',
+        cta: 'Try custom /cmd',
+        desc: 'Declare exact left/right widgets and per-button text or Unicode icons over /cmd — hide unused buttons, mix labels (Scan, Fire, Jump) with crisp auto-vectorized icons like ⏯, ↺, 🛡, ⚡, and 🔍.',
+      },
+    ];
+
+    const carouselEl = document.getElementById('layoutCarousel');
+    const stageEl = document.getElementById('carouselStage');
+    const slideEls = Array.from(document.querySelectorAll('.carousel-slide'));
+    const tabEls = Array.from(document.querySelectorAll('.carousel-tab'));
+    const counterEl = document.getElementById('carouselCounter');
+    const titleEl = document.getElementById('carouselTitle');
+    const paramEl = document.getElementById('carouselParam');
+    const descEl = document.getElementById('carouselDesc');
+    const linkEl = document.getElementById('carouselLink');
+    let activeSlide = 0;
+
+    function showSlide(nextIdx) {
+      activeSlide = (nextIdx + SLIDES.length) % SLIDES.length;
+      const s = SLIDES[activeSlide];
+      slideEls.forEach((el, i) => el.classList.toggle('active', i === activeSlide));
+      tabEls.forEach((el, i) => el.setAttribute('aria-selected', i === activeSlide ? 'true' : 'false'));
+      counterEl.textContent = `${activeSlide + 1} / ${SLIDES.length}`;
+      titleEl.textContent = s.title;
+      paramEl.textContent = s.param || s.href;
+      descEl.textContent = s.desc;
+      linkEl.href = s.href;
+      linkEl.textContent = s.cta || `Try ${s.title}`;
+    }
+
+    document.getElementById('carouselPrev').addEventListener('click', () => showSlide(activeSlide - 1));
+    document.getElementById('carouselNext').addEventListener('click', () => showSlide(activeSlide + 1));
+    tabEls.forEach((btn) => {
+      btn.addEventListener('click', () => showSlide(Number(btn.dataset.slide)));
+    });
+    carouselEl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowLeft') { ev.preventDefault(); showSlide(activeSlide - 1); }
+      else if (ev.key === 'ArrowRight') { ev.preventDefault(); showSlide(activeSlide + 1); }
+    });
+
+    // Touch swipe support on mobile
+    let touchStartX = null;
+    stageEl.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('button')) return;
+      touchStartX = ev.clientX;
+    });
+    stageEl.addEventListener('pointerup', (ev) => {
+      if (touchStartX === null) return;
+      const dx = ev.clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 42) showSlide(activeSlide + (dx < 0 ? 1 : -1));
+    });
+    stageEl.addEventListener('pointercancel', () => { touchStartX = null; });
+
+    showSlide(0);
+  </script>
+  <script>window.goatcounter = { path: (p) => p.split('?')[0] };</script>
+  <script data-goatcounter="https://qrmote.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

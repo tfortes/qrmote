@@ -1,0 +1,2996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b10" />
+  <title>Live Test Host | QRmote</title>
+  <meta name="description" content="Scan a QR code with your phone to test QRmote layouts, custom /cmd widgets, trackball, scroll wheels, gyro, haptics, and duplicate-phone policies live." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="QRmote" />
+  <meta property="og:url" content="https://qrmote.web.app/test" />
+  <meta property="og:title" content="QRmote Live Test Host — Interactive Controller Workbench" />
+  <meta property="og:description" content="Scan a QR code to test all 9 QRmote layouts, custom /cmd builder, haptics, topic redirects, and takeover prompts live." />
+  <meta property="og:image" content="https://qrmote.web.app/assets/hero-stage.jpg?v=7" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="QRmote Live Test Host — Interactive Controller Workbench" />
+  <meta name="twitter:description" content="Scan a QR code to test all 9 QRmote layouts, custom /cmd builder, haptics, topic redirects, and takeover prompts live." />
+  <meta name="twitter:image" content="https://qrmote.web.app/assets/hero-stage.jpg?v=7" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .test-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 72px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .page-head h1 {
+      font-size: clamp(1.55rem, 2.6vw, 2rem);
+      letter-spacing: -0.03em;
+      font-weight: 700;
+    }
+
+    .page-head p {
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+    }
+
+    .workbench {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 18px 24px;
+      align-items: start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+    }
+    .workbench > * { min-width: 0; }
+
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      padding-right: 22px;
+      border-right: 1px solid var(--border);
+    }
+
+    .session-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .session-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .session-row .select-input {
+      flex: 1;
+      min-width: 0;
+    }
+    .session-row .btn-secondary {
+      white-space: nowrap;
+      padding: 8px 12px;
+      font-size: 0.8125rem;
+    }
+
+    .qr-box {
+      width: 176px;
+      height: 176px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 10px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .field-label {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+    }
+    .segmented.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .segmented.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .segmented.cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .segmented label { position: relative; cursor: pointer; }
+    .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+    .segmented span {
+      display: block;
+      text-align: center;
+      padding: 7px 6px;
+      border-radius: 7px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background-color 140ms ease-out, color 140ms ease-out;
+    }
+    .segmented input:checked + span {
+      background: var(--accent);
+      color: #04131a;
+    }
+
+    .text-input,
+    .select-input {
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--code-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: var(--text-sm);
+    }
+    .text-input { width: 100%; }
+    .text-input:focus,
+    .select-input:focus {
+      outline: 2px solid var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    /* Full-width Live Controller Config Deck (Tabbed: Default layouts | Custom layout) */
+    .config-deck {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .config-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+
+    .config-head-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .config-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+    }
+    .config-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease-out, color 140ms ease-out;
+    }
+    .config-tab-btn:hover {
+      color: var(--ink);
+    }
+    .config-tab-btn.active {
+      background: var(--accent);
+      color: #04131a;
+    }
+    .config-tab-btn .tab-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f59e0b;
+      display: none;
+    }
+    .config-tab-btn.has-custom .tab-dot {
+      display: inline-block;
+    }
+    .config-tab-btn.active .tab-dot {
+      background: #04131a;
+    }
+
+    .config-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .config-panel[hidden] {
+      display: none;
+    }
+
+    .sync-status {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+    .sync-status.highlight {
+      color: var(--accent);
+    }
+
+    .config-row-top {
+      display: grid;
+      grid-template-columns: 1.15fr 1.55fr 0.62fr;
+      gap: 14px;
+      align-items: end;
+    }
+    .config-row-mid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 0.72fr;
+      gap: 16px;
+      align-items: end;
+    }
+
+    .config-row-bottom {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.9fr) minmax(0, 2.1fr);
+      gap: 18px 24px;
+      align-items: center;
+    }
+
+    .config-left-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toggles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 24px;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      font-size: var(--text-sm);
+      color: var(--ink);
+      cursor: pointer;
+      transition: border-color 140ms ease-out;
+    }
+    .switch-row:hover {
+      border-color: var(--border-strong);
+    }
+    .switch-row code {
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      margin-left: 4px;
+    }
+
+    .switch {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: #273042;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 150ms ease-out;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f8fafc;
+      transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .switch:checked { background: var(--accent); }
+    .switch:checked::after { transform: translateX(18px); }
+
+    .url-readout {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--code-bg);
+      padding: 9px 11px;
+      border-radius: 9px;
+      word-break: break-all;
+      text-decoration: none;
+      display: block;
+      border: 1px solid var(--border);
+      transition: border-color 140ms ease-out;
+    }
+    .url-readout:hover { border-color: var(--accent); }
+
+    /* Live Telemetry Panel */
+    .live-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .live-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .live-header h2 {
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    .conn-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hz-fixed {
+      display: inline-block;
+      min-width: 48px;
+      text-align: right;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--ink);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+    .dot[data-state="connected"] { background: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+    .dot[data-state="connecting"],
+    .dot[data-state="reconnecting"] { background: #f59e0b; }
+    .dot[data-state="lost"] { background: var(--coral); box-shadow: 0 0 8px rgba(255, 90, 54, 0.7); }
+
+    .liveness-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      font-size: var(--text-sm);
+      font-variant-numeric: tabular-nums;
+    }
+    .liveness-bar[data-contact="active"] {
+      background: var(--green-soft);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #bbf7d0;
+    }
+    .liveness-bar[data-contact="lost"] {
+      background: var(--coral-soft);
+      border-color: rgba(255, 90, 54, 0.45);
+      color: #fecaca;
+    }
+    .wifi-warn {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: var(--text-sm);
+    }
+    .wifi-warn.visible { display: flex; }
+    .wifi-warn strong { color: #fffbeb; }
+    .liveness-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .liveness-age {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8125rem;
+      min-width: 112px;
+      text-align: right;
+    }
+
+    .viz-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .sticks-pair {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .stick-viz {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 138px;
+      flex-shrink: 0;
+    }
+
+    .stick-scope {
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: var(--code-bg);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+    .stick-scope::before,
+    .stick-scope::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .stick-scope::before { left: 50%; top: 8%; bottom: 8%; width: 1px; }
+    .stick-scope::after { top: 50%; left: 8%; right: 8%; height: 1px; }
+
+    .stick-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      margin: -11px 0 0 -11px;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.65);
+      will-change: transform;
+    }
+
+    .axis-val {
+      width: 138px;
+      text-align: center;
+      white-space: pre;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8125rem;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+    }
+
+    .btn-matrix {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(40px, 1fr));
+      gap: 6px;
+    }
+
+    .key-cell {
+      padding: 9px 4px;
+      border-radius: 9px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      text-align: center;
+      transition: background-color 60ms ease-out, color 60ms ease-out, border-color 60ms ease-out;
+    }
+    .key-cell strong {
+      display: block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+    .key-cell small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+    .key-cell.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+    }
+    .key-cell.on strong,
+    .key-cell.on small { color: #04131a; }
+
+    /* Live Touchpad (`tp`), Trackball (`tb`), Wheels (`wh`/`wv`) & Independent Gyro (`g`) Telemetry Row */
+    .aux-viz-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .aux-card {
+      padding: 11px 13px;
+      border-radius: 11px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .aux-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .aux-card-head code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+    .tp-click-pills {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .tp-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      transition: background-color 60ms ease-out, color 60ms ease-out, border-color 60ms ease-out;
+    }
+    .tp-pill.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #04131a;
+      font-weight: 700;
+    }
+    .tp-scope {
+      position: relative;
+      height: 62px;
+      border-radius: 9px;
+      background:
+        radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        var(--code-bg);
+      background-size: 10px 10px, 100% 100%;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+    }
+    .tp-scope::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 10%;
+      bottom: 10%;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .tp-scope::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 8%;
+      right: 8%;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .tp-viz-dot {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.75);
+      opacity: 0;
+      transition: opacity 80ms ease-out;
+    }
+    .tp-viz-dot.visible { opacity: 1; }
+    .tp-viz-dot.dot-2 { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.75); }
+
+    .tb-scope-wrap {
+      height: 62px;
+      display: grid;
+      place-items: center;
+    }
+    .tb-scope {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #263147, #0c1018 78%);
+      border: 1px solid var(--border-strong);
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+    .tb-scope::before,
+    .tb-scope::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.09);
+    }
+    .tb-scope::before { left: 50%; top: 12%; bottom: 12%; width: 1px; }
+    .tb-scope::after { top: 50%; left: 12%; right: 12%; height: 1px; }
+    .tb-viz-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      margin: -6px 0 0 -6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.75);
+      opacity: 0.35;
+      transition: opacity 80ms ease-out;
+    }
+    .tb-viz-dot.active { opacity: 1; }
+
+    .wheel-viz-stack {
+      height: 62px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 7px;
+    }
+    .wheel-viz-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+    .wheel-viz-row strong {
+      color: var(--ink);
+      font-size: 0.82rem;
+    }
+    .wheel-viz-row.active {
+      border-color: rgba(0, 229, 255, 0.45);
+    }
+    .wheel-viz-row.active strong {
+      color: var(--accent);
+    }
+
+    .gyro-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      height: 62px;
+      justify-content: center;
+    }
+    .gyro-bar-row {
+      display: grid;
+      grid-template-columns: 36px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+    .gyro-track {
+      position: relative;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .gyro-track::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .gyro-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+    .aux-readout {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #rawLog {
+      height: 84px;
+      padding: 12px 15px;
+      font-size: 0.92rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex-shrink: 0;
+    }
+
+    .fb-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .fb-bar-row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .fb-bar-row .select-input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+    }
+    .fb-bar-row .btn-secondary {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+    .fb-bar .btn-danger {
+      width: 100%;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    /* Interactive Custom Layout Builder (inside Custom tab) */
+    .builder-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+    .builder-title-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .builder-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .builder-badge.active {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+    .preset-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .preset-chip {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--code-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 130ms ease-out, background-color 130ms ease-out, color 130ms ease-out;
+    }
+    .preset-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .preset-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #04131a;
+    }
+
+    .builder-top-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .builder-mid-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+    }
+    .center-toggles {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .center-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .center-check input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .builder-box {
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .builder-box-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .builder-box-title code {
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+    .slot-select-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mini-label {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .slot-select-grid .select-input {
+      width: 100%;
+      padding: 7px 9px;
+      font-size: 0.82rem;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .swatch-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      padding: 0;
+      position: relative;
+      transition: transform 120ms ease-out, border-color 120ms ease-out;
+    }
+    .swatch-btn:hover { transform: scale(1.1); }
+    .swatch-btn.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+    }
+    .swatch-btn.swatch-auto {
+      width: auto;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--code-bg);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+    }
+    .swatch-btn.swatch-auto.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: none;
+    }
+    .color-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+    .color-picker-wrap input[type="color"] {
+      width: 28px;
+      height: 26px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--code-bg);
+      cursor: pointer;
+      padding: 1px;
+    }
+
+    /* Visual Controller Button Mapper */
+    .builder-pad-map {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(7, 10, 16, 0.55);
+      border: 1px solid var(--border);
+    }
+    .builder-shoulders-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr minmax(24px, 0.5fr) 1fr 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .builder-main-row {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.95fr) minmax(0, 1.35fr);
+      gap: 18px;
+      align-items: center;
+    }
+    .builder-center-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .builder-center-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .builder-hint {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    .builder-diamond {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto auto;
+      gap: 8px;
+      max-width: 460px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .diamond-n { grid-column: 2; grid-row: 1; }
+    .diamond-w { grid-column: 1; grid-row: 2; }
+    .diamond-e { grid-column: 3; grid-row: 2; }
+    .diamond-s { grid-column: 2; grid-row: 3; }
+
+    .btn-slot {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      transition: border-color 130ms ease-out, opacity 130ms ease-out;
+    }
+    .btn-slot:focus-within {
+      border-color: var(--accent);
+    }
+    .btn-slot.slot-off {
+      opacity: 0.52;
+    }
+    .btn-slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+    .btn-slot-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .btn-slot-toggle input {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+    .btn-slot-code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+    .btn-slot input[type="text"] {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--code-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    .btn-slot input[type="text"]:focus {
+      outline: 2px solid var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .icon-palette-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .icon-palette-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+    .icon-palette-head strong { color: var(--ink); }
+    .icon-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .icon-chip {
+      min-width: 34px;
+      height: 32px;
+      padding: 0 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--code-bg);
+      color: var(--ink);
+      font-size: 0.96rem;
+      line-height: 1;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 90ms ease-out;
+    }
+    .icon-chip:hover {
+      border-color: var(--accent);
+      background: rgba(0, 229, 255, 0.1);
+    }
+    .icon-chip:active { transform: scale(0.92); }
+
+    .builder-json-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .builder-json-bar label {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .builder-json-bar .text-input {
+      flex: 1;
+      min-width: 240px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+    }
+
+    @media (max-width: 960px) {
+      .workbench { grid-template-columns: minmax(0, 1fr); }
+      .qr-panel { border-right: none; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 20px; }
+      .viz-grid { grid-template-columns: minmax(0, 1fr); }
+      .config-row-top { grid-template-columns: minmax(0, 1fr); }
+      .config-row-mid { grid-template-columns: minmax(0, 1fr); }
+      .config-row-bottom { grid-template-columns: minmax(0, 1fr); }
+      .builder-top-grid { grid-template-columns: minmax(0, 1fr); }
+      .builder-mid-grid { grid-template-columns: minmax(0, 1fr); }
+      .builder-main-row { grid-template-columns: minmax(0, 1fr); }
+      .aux-viz-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .config-left-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .toggles-grid { grid-template-columns: minmax(0, 1fr); }
+      .builder-shoulders-row { grid-template-columns: 1fr 1fr; }
+      .builder-shoulders-spacer { display: none; }
+    }
+    @media (max-width: 560px) {
+      .test-shell { padding: 76px 16px 36px; }
+      .workbench,
+      .builder-card { padding: 16px; }
+      .btn-matrix { grid-template-columns: repeat(4, 1fr); }
+      .builder-diamond { grid-template-columns: 1fr 1fr; }
+      .diamond-n, .diamond-w, .diamond-e, .diamond-s { grid-column: auto; grid-row: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header solid">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/logo.svg" alt="QRmote logo" width="32" height="32" />
+        <span>QR<span class="brand-accent">mote</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/">Overview</a>
+        <a href="/play">Play</a>
+        <a href="/test" aria-current="page">Live test</a>
+        <a href="/spec">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="test-shell">
+    <div class="page-head">
+      <h1>Live QR test host</h1>
+      <p>Scan the QR code with your phone to verify sticks, gyro tilt, single-character buttons, haptics, and liveness timeout.</p>
+    </div>
+
+    <section class="workbench" aria-label="Interactive controller test host">
+      <div class="qr-panel">
+        <div class="session-controls">
+          <label class="field-label" for="brokerSelect">Session broker &amp; topic</label>
+          <div class="session-row">
+            <select class="select-input" id="brokerSelect" aria-label="MQTT broker">
+              <option value="hivemq" selected>HiveMQ (default)</option>
+              <option value="mosquitto">Mosquitto (b=mosquitto)</option>
+              <option value="emqx">EMQX (b=emqx)</option>
+            </select>
+            <button type="button" class="btn-secondary" id="newRoomBtn">New topic</button>
+          </div>
+        </div>
+
+        <div class="qr-box" id="qrBox" aria-label="QR code to open mobile controller"></div>
+
+        <div>
+          <span class="field-label">Minimal QR URL</span>
+          <a class="url-readout" id="qrUrlLink" target="_blank" rel="noopener"></a>
+        </div>
+
+        <div class="fb-bar">
+          <label class="field-label" for="rumbleSelect" style="margin-bottom:0;">Haptics &amp; link</label>
+          <div class="fb-bar-row">
+            <select class="select-input" id="rumbleSelect">
+              <option value="tick">Tick (18 ms)</option>
+              <option value="hit" selected>Hit (45-25-45)</option>
+              <option value="heavy">Heavy (90-35-130)</option>
+              <option value="boom">Boom</option>
+            </select>
+            <button type="button" class="btn-secondary" id="sendRumbleBtn">Rumble</button>
+          </div>
+          <label class="field-label" for="dupPolicySelect" style="margin-bottom:0;margin-top:4px;">Duplicate phone policy</label>
+          <select class="select-input" id="dupPolicySelect" aria-label="Duplicate phone policy">
+            <option value="lock" selected>Lock first (kick 2nd)</option>
+            <option value="ask">Ask to take over (prompt)</option>
+            <option value="takeover">Auto takeover (kick 1st)</option>
+            <option value="allow">Allow both (raw)</option>
+          </select>
+          <div class="fb-bar-row">
+            <button type="button" class="btn-secondary" id="redirectTopicBtn" style="flex:1;">Move topic</button>
+            <button type="button" class="btn-danger" id="kickPhoneBtn" style="flex:1;">Kick phone</button>
+          </div>
+          <button type="button" class="btn-danger" id="testDropBtn">Test losing contact (3s)</button>
+        </div>
+      </div>
+
+      <div class="live-panel">
+        <div class="live-header">
+          <h2>Controller receiver</h2>
+          <div class="conn-meta">
+            <span class="dot" id="hostDot" data-state="connecting"></span>
+            <span id="hostStatus">Connecting to broker…</span>
+            <span>·</span>
+            <span class="hz-fixed" id="hzReadout">0 Hz</span>
+          </div>
+        </div>
+
+        <div class="liveness-bar" id="livenessBar" data-contact="waiting">
+          <span class="liveness-left">
+            <span class="dot" id="contactDot" data-state="waiting"></span>
+            <span id="contactText">Waiting for phone controller…</span>
+          </span>
+          <span class="liveness-age" id="contactAge">timeout: 1.5 s</span>
+        </div>
+
+        <div class="wifi-warn" id="wifiWarn" role="alert">
+          <span><strong>Can’t reach broker?</strong> Guest or office Wi-Fi often blocks game ports. Try turning off <strong>Wi-Fi</strong> or switching brokers.</span>
+        </div>
+
+        <div class="viz-grid">
+          <div class="sticks-pair">
+            <div class="stick-viz">
+              <div class="stick-scope"><div class="stick-dot" id="leftDot"></div></div>
+              <div class="axis-val" id="leftVal">L:  0.00,  0.00</div>
+            </div>
+            <div class="stick-viz">
+              <div class="stick-scope"><div class="stick-dot" id="rightDot"></div></div>
+              <div class="axis-val" id="rightVal">R:  0.00,  0.00</div>
+            </div>
+          </div>
+
+          <div class="btn-matrix" id="btnMatrix" aria-label="Canonical button indicators"></div>
+        </div>
+
+        <div class="aux-viz-grid" aria-label="Touchpad, trackball, and independent gyro telemetry">
+          <div class="aux-card">
+            <div class="aux-card-head">
+              <span>Touchpad <code>tp</code></span>
+              <span class="tp-click-pills">
+                <span class="tp-pill" id="tpClickT">tp</span>
+                <span class="tp-pill" id="tpClickL">tpl</span>
+                <span class="tp-pill" id="tpClickR">tpr</span>
+              </span>
+            </div>
+            <div class="tp-scope" id="tpScope">
+              <div class="tp-viz-dot" id="tpVizDot0"></div>
+              <div class="tp-viz-dot dot-2" id="tpVizDot1"></div>
+            </div>
+            <div class="aux-readout" id="tpReadout">tp: idle</div>
+          </div>
+
+          <div class="aux-card">
+            <div class="aux-card-head">
+              <span>Trackball <code>tb</code></span>
+              <span class="tp-click-pills">
+                <span class="tp-pill" id="tbClickPill">tb</span>
+                <code id="tbModeTag">vel</code>
+              </span>
+            </div>
+            <div class="tb-scope-wrap">
+              <div class="tb-scope">
+                <div class="tb-viz-dot" id="tbVizDot"></div>
+              </div>
+            </div>
+            <div class="aux-readout" id="tbReadout">tb: idle</div>
+          </div>
+
+          <div class="aux-card">
+            <div class="aux-card-head">
+              <span>Wheels <code>wh/wv</code></span>
+              <span class="tp-click-pills">
+                <span class="tp-pill" id="whClickPill">wh</span>
+                <span class="tp-pill" id="wvClickPill">wv</span>
+              </span>
+            </div>
+            <div class="wheel-viz-stack">
+              <div class="wheel-viz-row" id="whVizRow"><span>H</span><strong id="whValNum">—</strong></div>
+              <div class="wheel-viz-row" id="wvVizRow"><span>V</span><strong id="wvValNum">—</strong></div>
+            </div>
+            <div class="aux-readout" id="wheelReadout">wh/wv: off</div>
+          </div>
+
+          <div class="aux-card">
+            <div class="aux-card-head">
+              <span>Gyro <code>g</code></span>
+              <code id="gyroModeTag">off</code>
+            </div>
+            <div class="gyro-bars">
+              <div class="gyro-bar-row"><span>Yaw</span><div class="gyro-track"><div class="gyro-fill" id="gyroBarX"></div></div><span id="gyroNumX"> 0.00</span></div>
+              <div class="gyro-bar-row"><span>Pitch</span><div class="gyro-track"><div class="gyro-fill" id="gyroBarY"></div></div><span id="gyroNumY"> 0.00</span></div>
+              <div class="gyro-bar-row"><span>Roll</span><div class="gyro-track"><div class="gyro-fill" id="gyroBarZ"></div></div><span id="gyroNumZ"> 0.00</span></div>
+            </div>
+            <div class="aux-readout" id="gyroReadout">g: off (enable below)</div>
+          </div>
+        </div>
+
+        <div class="code-block" id="rawLog">Waiting for &lt;topic&gt;/input messages from your phone…</div>
+      </div>
+
+      <!-- Live Bi-Directional Controller Config Deck (Tabbed: Default layouts | Custom layout) -->
+      <div class="config-deck" id="customBuilder" aria-label="Live controller configuration">
+        <div class="config-head">
+          <div class="config-head-left">
+            <div class="config-tabs" role="tablist" aria-label="Controller configuration mode">
+              <button type="button" class="config-tab-btn active" id="tabDefaultBtn" role="tab" aria-selected="true" aria-controls="panelDefault" data-config-tab="default">
+                Default layouts
+              </button>
+              <button type="button" class="config-tab-btn" id="tabCustomBtn" role="tab" aria-selected="false" aria-controls="panelCustom" data-config-tab="custom">
+                Custom layout
+                <span class="tab-dot" aria-hidden="true"></span>
+              </button>
+            </div>
+            <span class="builder-badge" id="builderBadge">Preset defaults</span>
+          </div>
+          <span class="sync-status" id="syncStatus">Change anytime · synced both ways with phone settings</span>
+        </div>
+
+        <div class="config-panel" id="panelDefault" role="tabpanel" aria-labelledby="tabDefaultBtn">
+          <div class="config-row-top">
+            <div>
+              <span class="field-label">Console layouts</span>
+              <div class="segmented cols-4" id="hostLayoutControl">
+                <label><input type="radio" name="hostLayout" value="ps" checked /><span>PS5</span></label>
+                <label><input type="radio" name="hostLayout" value="xbox" /><span>Xbox</span></label>
+                <label><input type="radio" name="hostLayout" value="switch" /><span>Switch</span></label>
+                <label><input type="radio" name="hostLayout" value="retro" /><span>Retro</span></label>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Focused widget layouts</span>
+              <div class="segmented" id="hostLayoutFocusedControl">
+                <label><input type="radio" name="hostLayout" value="mini" /><span>Mini</span></label>
+                <label><input type="radio" name="hostLayout" value="trackball" /><span>Trackball</span></label>
+                <label><input type="radio" name="hostLayout" value="gyro" /><span>Gyro</span></label>
+                <label><input type="radio" name="hostLayout" value="wheel" /><span>Wheel</span></label>
+                <label><input type="radio" name="hostLayout" value="trackpad" /><span>Trackpad</span></label>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">D-pad</span>
+              <div class="segmented cols-2" id="hostDpadControl">
+                <label><input type="radio" name="hostDpad" value="8" checked /><span>8-way</span></label>
+                <label><input type="radio" name="hostDpad" value="4" /><span>4-way</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-row-mid">
+            <div>
+              <span class="field-label">Gyro stream (<code>gyro</code> → <code>g</code>)</span>
+              <div class="segmented cols-3" id="hostGyroControl">
+                <label><input type="radio" name="hostGyro" value="" checked /><span>Off</span></label>
+                <label><input type="radio" name="hostGyro" value="rate" /><span>Rate (Aim)</span></label>
+                <label><input type="radio" name="hostGyro" value="tilt" /><span>Tilt</span></label>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Center touchpad (<code>touchpad</code> → <code>tp</code>)</span>
+              <div class="segmented cols-4" id="hostTouchpadControl">
+                <label><input type="radio" name="hostTouchpad" value="" /><span>Off</span></label>
+                <label><input type="radio" name="hostTouchpad" value="abs" checked /><span>Abs</span></label>
+                <label><input type="radio" name="hostTouchpad" value="delta" /><span>Delta</span></label>
+                <label><input type="radio" name="hostTouchpad" value="split" /><span>Split L/R</span></label>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Trackball (<code>trackball</code> → <code>tb</code>)</span>
+              <div class="segmented cols-2" id="hostTrackballControl">
+                <label><input type="radio" name="hostTrackball" value="vel" checked /><span>Vel</span></label>
+                <label><input type="radio" name="hostTrackball" value="delta" /><span>Delta</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-row-bottom">
+            <div class="config-left-stack">
+              <div>
+                <label class="field-label" for="nameInput">HUD label</label>
+                <input type="text" class="text-input" id="nameInput" value="QRmote" maxlength="32" placeholder="QRmote" />
+              </div>
+              <div>
+                <span class="field-label">Max update rate (<code>rate</code>)</span>
+                <div class="segmented cols-4" id="hostRateControl">
+                  <label><input type="radio" name="hostRate" value="20" /><span>20 Hz</span></label>
+                  <label><input type="radio" name="hostRate" value="30" /><span>30 Hz</span></label>
+                  <label><input type="radio" name="hostRate" value="40" checked /><span>40 Hz</span></label>
+                  <label><input type="radio" name="hostRate" value="60" /><span>60 Hz</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="toggles-grid">
+              <label class="switch-row">
+                <span>Built-in tap buzz <code>tapBuzz</code></span>
+                <input type="checkbox" class="switch" id="tapBuzzToggle" checked />
+              </label>
+
+              <label class="switch-row">
+                <span>D-pad drives left stick <code>dpadStick</code></span>
+                <input type="checkbox" class="switch" id="dpadStickToggle" checked />
+              </label>
+
+              <label class="switch-row">
+                <span>Invert gyro up / down <code>invertGyroY</code></span>
+                <input type="checkbox" class="switch" id="invertGyroYToggle" />
+              </label>
+
+              <label class="switch-row">
+                <span>Controller debug tools <code>debug</code></span>
+                <input type="checkbox" class="switch" id="debugToggle" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="config-panel" id="panelCustom" role="tabpanel" aria-labelledby="tabCustomBtn" hidden>
+          <div class="builder-head">
+            <div class="preset-strip" aria-label="Quick layout presets">
+              <button type="button" class="preset-chip" data-builder-preset="ps5">PS5 DualSense</button>
+              <button type="button" class="preset-chip" data-builder-preset="wheel_h">Scroll Drum</button>
+              <button type="button" class="preset-chip" data-builder-preset="wheel_dual">Dual Wheels</button>
+              <button type="button" class="preset-chip" data-builder-preset="steam">Steam Orb</button>
+              <button type="button" class="preset-chip" data-builder-preset="center_orb">Center Orb</button>
+              <button type="button" class="preset-chip" data-builder-preset="gyro2">Gyro + 2 Btns</button>
+              <button type="button" class="preset-chip" data-builder-preset="custom">Custom</button>
+              <button type="button" class="preset-chip" data-builder-preset="media">Media</button>
+              <button type="button" class="preset-chip" data-builder-preset="trackpad">Trackpad</button>
+              <button type="button" class="preset-chip" data-builder-preset="orbit">3D Orbit</button>
+              <button type="button" class="preset-chip" data-builder-preset="arena">Arena</button>
+              <button type="button" class="preset-chip" data-builder-preset="cycles">Cycles</button>
+              <button type="button" class="preset-chip" data-builder-preset="clear">Clear buttons</button>
+            </div>
+          </div>
+
+      <div class="builder-top-grid">
+        <div class="builder-box">
+          <div class="builder-box-title">
+            <span>Left widgets</span>
+            <code>left</code>
+          </div>
+          <div class="slot-select-grid">
+            <div>
+              <label class="mini-label" for="leftSlot1">Top / centered</label>
+              <select class="select-input" id="leftSlot1">
+                <option value="">None</option>
+                <option value="dpad" selected>D-pad</option>
+                <option value="stick">Left stick</option>
+                <option value="trackball">Trackball</option>
+                <option value="hwheel">H-Wheel</option>
+                <option value="vwheel">V-Wheel</option>
+                <option value="gyro">Gyro HUD</option>
+              </select>
+            </div>
+            <div>
+              <label class="mini-label" for="leftSlot2">Bottom-inner</label>
+              <select class="select-input" id="leftSlot2">
+                <option value="">None</option>
+                <option value="stick" selected>Left stick</option>
+                <option value="dpad">D-pad</option>
+                <option value="trackball">Trackball</option>
+                <option value="hwheel">H-Wheel</option>
+                <option value="vwheel">V-Wheel</option>
+                <option value="gyro">Gyro HUD</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="builder-box">
+          <div class="builder-box-title">
+            <span>Center widgets</span>
+            <code>center · tp · tb · wh</code>
+          </div>
+          <div class="center-toggles">
+            <label class="center-check"><input type="checkbox" id="centerTouchpadChk" checked />Touchpad</label>
+            <label class="center-check"><input type="checkbox" id="centerTrackballChk" />Trackball</label>
+            <label class="center-check"><input type="checkbox" id="centerHwheelChk" />H-Wheel</label>
+            <label class="center-check"><input type="checkbox" id="centerVwheelChk" />V-Wheel</label>
+            <label class="center-check"><input type="checkbox" id="centerGyroChk" />Gyro HUD</label>
+            <label class="center-check"><input type="checkbox" id="centerSysChk" checked />System (m/p)</label>
+          </div>
+          <div class="slot-select-grid">
+            <div>
+              <label class="mini-label" for="touchpadModeSelect">Touchpad mode</label>
+              <select class="select-input" id="touchpadModeSelect">
+                <option value="abs" selected>Abs (1–2 pt)</option>
+                <option value="delta">Delta</option>
+                <option value="split">Split L/R</option>
+              </select>
+            </div>
+            <div>
+              <label class="mini-label" for="trackballModeSelect">Trackball mode</label>
+              <select class="select-input" id="trackballModeSelect">
+                <option value="vel" selected>Velocity (vel)</option>
+                <option value="delta">Delta (delta)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="builder-box">
+          <div class="builder-box-title">
+            <span>Right widgets</span>
+            <code>right</code>
+          </div>
+          <div class="slot-select-grid">
+            <div>
+              <label class="mini-label" for="rightSlot1">Top / centered</label>
+              <select class="select-input" id="rightSlot1">
+                <option value="">None</option>
+                <option value="face" selected>Face buttons</option>
+                <option value="stick">Right stick</option>
+                <option value="trackball">Trackball</option>
+                <option value="hwheel">H-Wheel</option>
+                <option value="vwheel">V-Wheel</option>
+              </select>
+            </div>
+            <div>
+              <label class="mini-label" for="rightSlot2">Bottom-inner</label>
+              <select class="select-input" id="rightSlot2">
+                <option value="">None</option>
+                <option value="stick" selected>Right stick</option>
+                <option value="face">Face buttons</option>
+                <option value="trackball">Trackball</option>
+                <option value="hwheel">H-Wheel</option>
+                <option value="vwheel">V-Wheel</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="builder-mid-grid">
+        <div class="builder-box">
+          <div class="builder-box-title">
+            <span>Independent gyro (separate from sticks)</span>
+            <code>gyro · gyroGate</code>
+          </div>
+          <div class="slot-select-grid">
+            <div>
+              <label class="mini-label" for="auxGyroSelect">Gyro stream (<code>g</code>)</label>
+              <select class="select-input" id="auxGyroSelect">
+                <option value="">Off (false)</option>
+                <option value="rate">Aim angular rate (rate)</option>
+                <option value="tilt">Gravity tilt (tilt)</option>
+              </select>
+            </div>
+            <div>
+              <label class="mini-label" for="gyroGateSelect">Activation gate</label>
+              <select class="select-input" id="gyroGateSelect">
+                <option value="">Always on</option>
+                <option value="r">While touching R stick (r)</option>
+                <option value="tp">While touching pad (tp)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="builder-box">
+          <div class="builder-box-title">
+            <span>Lightbar &amp; accent</span>
+            <code>color</code>
+          </div>
+          <div class="color-row" id="colorSwatches">
+            <button type="button" class="swatch-btn swatch-auto active" data-color="">Theme</button>
+            <button type="button" class="swatch-btn" data-color="#00e5ff" style="background:#00e5ff;" aria-label="Cyan"></button>
+            <button type="button" class="swatch-btn" data-color="#f59e0b" style="background:#f59e0b;" aria-label="Amber"></button>
+            <button type="button" class="swatch-btn" data-color="#22c55e" style="background:#22c55e;" aria-label="Green"></button>
+            <button type="button" class="swatch-btn" data-color="#ff3c28" style="background:#ff3c28;" aria-label="Red"></button>
+            <button type="button" class="swatch-btn" data-color="#8b7cf6" style="background:#8b7cf6;" aria-label="Violet"></button>
+            <label class="color-picker-wrap">
+              <input type="color" id="customColorPicker" value="#f59e0b" aria-label="Pick custom accent color" />
+              <span id="customColorHex">auto</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="builder-pad-map">
+        <div class="builder-shoulders-row">
+          <div class="btn-slot" data-btn-slot="1">
+            <div class="btn-slot-head">
+              <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="1" checked />L1 / L</label>
+              <span class="btn-slot-code">1</span>
+            </div>
+            <input type="text" data-btn-text="1" maxlength="16" value="L1" placeholder="Hidden" />
+          </div>
+          <div class="btn-slot" data-btn-slot="2">
+            <div class="btn-slot-head">
+              <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="2" checked />L2 / ZL</label>
+              <span class="btn-slot-code">2</span>
+            </div>
+            <input type="text" data-btn-text="2" maxlength="16" value="L2" placeholder="Hidden" />
+          </div>
+          <div class="builder-shoulders-spacer"></div>
+          <div class="btn-slot" data-btn-slot="4">
+            <div class="btn-slot-head">
+              <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="4" checked />R2 / ZR</label>
+              <span class="btn-slot-code">4</span>
+            </div>
+            <input type="text" data-btn-text="4" maxlength="16" value="R2" placeholder="Hidden" />
+          </div>
+          <div class="btn-slot" data-btn-slot="3">
+            <div class="btn-slot-head">
+              <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="3" checked />R1 / R</label>
+              <span class="btn-slot-code">3</span>
+            </div>
+            <input type="text" data-btn-text="3" maxlength="16" value="R1" placeholder="Hidden" />
+          </div>
+        </div>
+
+        <div class="builder-main-row">
+          <div class="builder-center-group">
+            <div class="builder-center-pair">
+              <div class="btn-slot" data-btn-slot="-">
+                <div class="btn-slot-head">
+                  <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="-" checked />Center L</label>
+                  <span class="btn-slot-code">-</span>
+                </div>
+                <input type="text" data-btn-text="-" maxlength="16" value="Create" placeholder="Hidden" />
+              </div>
+              <div class="btn-slot" data-btn-slot="+">
+                <div class="btn-slot-head">
+                  <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="+" checked />Center R</label>
+                  <span class="btn-slot-code">+</span>
+                </div>
+                <input type="text" data-btn-text="+" maxlength="16" value="Options" placeholder="Hidden" />
+              </div>
+            </div>
+            <p class="builder-hint">Uncheck any button (or clear its text) to hide it. Hide all 4 shoulders to collapse the top row, or keep 1–2 face buttons to auto-center them. Every change pushes live to your phone and persists on reconnect.</p>
+          </div>
+
+          <div class="builder-diamond" aria-label="Right face button diamond">
+            <div class="btn-slot diamond-n" data-btn-slot="n">
+              <div class="btn-slot-head">
+                <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="n" checked />North</label>
+                <span class="btn-slot-code">n</span>
+              </div>
+              <input type="text" data-btn-text="n" maxlength="16" value="△" placeholder="Hidden" />
+            </div>
+            <div class="btn-slot diamond-w" data-btn-slot="w">
+              <div class="btn-slot-head">
+                <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="w" checked />West</label>
+                <span class="btn-slot-code">w</span>
+              </div>
+              <input type="text" data-btn-text="w" maxlength="16" value="□" placeholder="Hidden" />
+            </div>
+            <div class="btn-slot diamond-e" data-btn-slot="e">
+              <div class="btn-slot-head">
+                <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="e" checked />East</label>
+                <span class="btn-slot-code">e</span>
+              </div>
+              <input type="text" data-btn-text="e" maxlength="16" value="○" placeholder="Hidden" />
+            </div>
+            <div class="btn-slot diamond-s" data-btn-slot="s">
+              <div class="btn-slot-head">
+                <label class="btn-slot-toggle"><input type="checkbox" data-btn-enable="s" checked />South</label>
+                <span class="btn-slot-code">s</span>
+              </div>
+              <input type="text" data-btn-text="s" maxlength="16" value="✕" placeholder="Hidden" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="icon-palette-wrap">
+        <div class="icon-palette-head">
+          <span><strong>Vector icons:</strong> click any button field above, then tap an icon to insert it (renders as a crisp monochrome SVG on the phone)</span>
+          <span id="focusedSlotHint">Target: Center L (<code>m</code>)</span>
+        </div>
+        <div class="icon-palette" id="iconPalette" aria-label="Auto-vectorized Unicode icons"></div>
+      </div>
+
+      <div class="builder-json-bar">
+        <label for="customCmdInput">Generated <code>/cmd</code></label>
+        <input type="text" class="text-input" id="customCmdInput" spellcheck="false" />
+        <button type="button" class="btn-secondary" id="copyCustomCmdBtn">Copy JSON</button>
+        <button type="button" class="btn-secondary" id="sendCustomCmdBtn">Send JSON</button>
+      </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>QRmote live workbench</span>
+      <div class="footer-links">
+        <a href="/">Overview</a>
+        <a href="/spec">Protocol spec</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/c">Open /c</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { MqttWssClient, resolveBroker } from './mqtt-ws.js?v=6';
+
+    const MAX_INPUT_BYTES = 2048;
+    const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,16}$/;
+    function sanitizeControllerId(raw) {
+      if (typeof raw !== 'string') return null;
+      const clean = raw.trim();
+      return SAFE_ID_RE.test(clean) ? clean : null;
+    }
+
+    const KEYS = [
+      { code: 'n', name: 'North' },
+      { code: 'e', name: 'East' },
+      { code: 's', name: 'South' },
+      { code: 'w', name: 'West' },
+      { code: 'u', name: 'Up' },
+      { code: 'd', name: 'Down' },
+      { code: 'l', name: 'Left' },
+      { code: 'r', name: 'Right' },
+      { code: '1', name: 'L1/LB' },
+      { code: '2', name: 'L2/LT' },
+      { code: '3', name: 'R1/RB' },
+      { code: '4', name: 'R2/RT' },
+      { code: '-', name: 'Center L' },
+      { code: '+', name: 'Center R' },
+    ];
+
+    const btnMatrix = document.getElementById('btnMatrix');
+    const keyCells = {};
+    for (const k of KEYS) {
+      const div = document.createElement('div');
+      div.className = 'key-cell';
+      div.innerHTML = `<strong>${k.code}</strong><small>${k.name}</small>`;
+      btnMatrix.appendChild(div);
+      keyCells[k.code] = div;
+    }
+
+    const qrBox = document.getElementById('qrBox');
+    const qrUrlLink = document.getElementById('qrUrlLink');
+    const hostDot = document.getElementById('hostDot');
+    const hostStatus = document.getElementById('hostStatus');
+    const hzReadout = document.getElementById('hzReadout');
+    const livenessBar = document.getElementById('livenessBar');
+    const contactDot = document.getElementById('contactDot');
+    const contactText = document.getElementById('contactText');
+    const contactAge = document.getElementById('contactAge');
+    const leftDot = document.getElementById('leftDot');
+    const rightDot = document.getElementById('rightDot');
+    const leftVal = document.getElementById('leftVal');
+    const rightVal = document.getElementById('rightVal');
+    const rawLog = document.getElementById('rawLog');
+    const brokerSelect = document.getElementById('brokerSelect');
+    const tapBuzzToggle = document.getElementById('tapBuzzToggle');
+    const dpadStickToggle = document.getElementById('dpadStickToggle');
+    const invertGyroYToggle = document.getElementById('invertGyroYToggle');
+    const debugToggle = document.getElementById('debugToggle');
+    const nameInput = document.getElementById('nameInput');
+    const dupPolicySelect = document.getElementById('dupPolicySelect');
+    const redirectTopicBtn = document.getElementById('redirectTopicBtn');
+    const kickPhoneBtn = document.getElementById('kickPhoneBtn');
+    const testDropBtn = document.getElementById('testDropBtn');
+    const wifiWarn = document.getElementById('wifiWarn');
+    const syncStatus = document.getElementById('syncStatus');
+    let syncFadeTimer = null;
+    let hostConnTimer = null;
+
+    function flashSyncStatus(text) {
+      syncStatus.textContent = text;
+      syncStatus.classList.add('highlight');
+      clearTimeout(syncFadeTimer);
+      syncFadeTimer = setTimeout(() => {
+        syncStatus.classList.remove('highlight');
+      }, 1600);
+    }
+
+    const LIVENESS_TIMEOUT_MS = 1500;
+
+    let currentTopic = '';
+    let currentLayout = document.querySelector('input[name="hostLayout"]:checked')?.value || 'ps';
+    let currentDpad = Number(document.querySelector('input[name="hostDpad"]:checked')?.value) === 4 ? 4 : 8;
+    let currentRate = Number(document.querySelector('input[name="hostRate"]:checked')?.value) || 40;
+    let currentName = nameInput.value || 'QRmote';
+    let currentBrokerKey = brokerSelect.value;
+    let currentTapBuzz = tapBuzzToggle.checked;
+    let currentDpadStick = dpadStickToggle.checked;
+    let currentInvertGyroY = invertGyroYToggle.checked;
+    let currentDebug = debugToggle.checked;
+    let mqtt = null;
+    let packetTimestamps = [];
+    let lastPacketAt = 0;
+    let everConnected = false;
+    let activeControllerId = null;
+    let dupPolicy = dupPolicySelect.value || 'lock';
+    const dupKickThrottle = new Map();
+    let localDropUntil = 0;
+    let nameDebounceTimer = null;
+
+    function fmtAxis(v) {
+      const s = v.toFixed(2);
+      return v < 0 ? s : ' ' + s;
+    }
+
+    const viz = { tlx: 0, tly: 0, trx: 0, try_: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
+    function animateSticks() {
+      const k = 0.45;
+      viz.lx += (viz.tlx - viz.lx) * k;
+      viz.ly += (viz.tly - viz.ly) * k;
+      viz.rx += (viz.trx - viz.rx) * k;
+      viz.ry += (viz.try_ - viz.ry) * k;
+      const maxOffset = 44;
+      leftDot.style.transform = `translate3d(${(viz.lx * maxOffset).toFixed(1)}px, ${(-viz.ly * maxOffset).toFixed(1)}px, 0)`;
+      rightDot.style.transform = `translate3d(${(viz.rx * maxOffset).toFixed(1)}px, ${(-viz.ry * maxOffset).toFixed(1)}px, 0)`;
+      requestAnimationFrame(animateSticks);
+    }
+    requestAnimationFrame(animateSticks);
+
+    const tpScopeEl = document.getElementById('tpScope');
+    const tpVizDots = [document.getElementById('tpVizDot0'), document.getElementById('tpVizDot1')];
+    const tpClickT = document.getElementById('tpClickT');
+    const tpClickL = document.getElementById('tpClickL');
+    const tpClickR = document.getElementById('tpClickR');
+    const tpReadout = document.getElementById('tpReadout');
+    const tbClickPill = document.getElementById('tbClickPill');
+    const tbModeTag = document.getElementById('tbModeTag');
+    const tbVizDot = document.getElementById('tbVizDot');
+    const tbReadout = document.getElementById('tbReadout');
+    const whClickPill = document.getElementById('whClickPill');
+    const wvClickPill = document.getElementById('wvClickPill');
+    const whVizRow = document.getElementById('whVizRow');
+    const wvVizRow = document.getElementById('wvVizRow');
+    const whValNum = document.getElementById('whValNum');
+    const wvValNum = document.getElementById('wvValNum');
+    const wheelReadout = document.getElementById('wheelReadout');
+    const gyroModeTag = document.getElementById('gyroModeTag');
+    const gyroBarX = document.getElementById('gyroBarX');
+    const gyroBarY = document.getElementById('gyroBarY');
+    const gyroBarZ = document.getElementById('gyroBarZ');
+    const gyroNumX = document.getElementById('gyroNumX');
+    const gyroNumY = document.getElementById('gyroNumY');
+    const gyroNumZ = document.getElementById('gyroNumZ');
+    const gyroReadout = document.getElementById('gyroReadout');
+
+    function setGyroBar(barEl, numEl, v) {
+      const val = Math.max(-1, Math.min(1, Number(v) || 0));
+      const pct = Math.abs(val) * 50;
+      barEl.style.left = val >= 0 ? '50%' : `${(50 - pct).toFixed(1)}%`;
+      barEl.style.width = `${pct.toFixed(1)}%`;
+      numEl.textContent = fmtAxis(val);
+    }
+
+    function updateAuxTelemetry(msg, activeBtns) {
+      tpClickT.classList.toggle('on', activeBtns.has('tp'));
+      tpClickL.classList.toggle('on', activeBtns.has('tpl'));
+      tpClickR.classList.toggle('on', activeBtns.has('tpr'));
+      tbClickPill.classList.toggle('on', activeBtns.has('tb'));
+      whClickPill.classList.toggle('on', activeBtns.has('wh'));
+      wvClickPill.classList.toggle('on', activeBtns.has('wv'));
+
+      if (Array.isArray(msg.tp) && msg.tp.length > 0) {
+        const pts = Array.isArray(msg.tp[0]) ? msg.tp.slice(0, 2) : [msg.tp];
+        const rect = tpScopeEl.getBoundingClientRect();
+        for (let i = 0; i < 2; i++) {
+          const p = pts[i];
+          if (p && p.length >= 2) {
+            const nx = Math.max(-1, Math.min(1, Number(p[0]) || 0));
+            const ny = Math.max(-1, Math.min(1, Number(p[1]) || 0));
+            tpVizDots[i].style.left = `${(((nx + 1) * 0.5) * rect.width).toFixed(1)}px`;
+            tpVizDots[i].style.top = `${(((1 - ny) * 0.5) * rect.height).toFixed(1)}px`;
+            tpVizDots[i].classList.add('visible');
+          } else {
+            tpVizDots[i].classList.remove('visible');
+          }
+        }
+        tpReadout.textContent = pts.length === 2
+          ? `tp: [${fmtAxis(pts[0][0])},${fmtAxis(pts[0][1])}] · [${fmtAxis(pts[1][0])},${fmtAxis(pts[1][1])}]`
+          : `tp: ${fmtAxis(pts[0][0])}, ${fmtAxis(pts[0][1])}`;
+      } else {
+        tpVizDots[0].classList.remove('visible');
+        tpVizDots[1].classList.remove('visible');
+        tpReadout.textContent = 'tp: idle';
+      }
+
+      if (Array.isArray(msg.tb) && msg.tb.length >= 2) {
+        const tbx = Math.max(-1, Math.min(1, Number(msg.tb[0]) || 0));
+        const tby = Math.max(-1, Math.min(1, Number(msg.tb[1]) || 0));
+        tbVizDot.style.transform = `translate3d(${(tbx * 20).toFixed(1)}px, ${(-tby * 20).toFixed(1)}px, 0)`;
+        tbVizDot.classList.toggle('active', Math.hypot(tbx, tby) > 0.01);
+        tbReadout.textContent = `tb: ${fmtAxis(tbx)}, ${fmtAxis(tby)}`;
+      } else {
+        tbVizDot.style.transform = 'translate3d(0, 0, 0)';
+        tbVizDot.classList.remove('active');
+        tbReadout.textContent = 'tb: idle';
+      }
+
+      const hasWh = typeof msg.wh === 'number' && Number.isFinite(msg.wh);
+      const hasWv = typeof msg.wv === 'number' && Number.isFinite(msg.wv);
+      whVizRow.classList.toggle('active', hasWh);
+      wvVizRow.classList.toggle('active', hasWv);
+      whValNum.textContent = hasWh ? msg.wh.toFixed(2) : '—';
+      wvValNum.textContent = hasWv ? msg.wv.toFixed(2) : '—';
+      if (hasWh && hasWv) wheelReadout.textContent = `wh:${msg.wh.toFixed(2)} · wv:${msg.wv.toFixed(2)}`;
+      else if (hasWh) wheelReadout.textContent = `wh: ${msg.wh.toFixed(2)}`;
+      else if (hasWv) wheelReadout.textContent = `wv: ${msg.wv.toFixed(2)}`;
+      else wheelReadout.textContent = 'wh/wv: off';
+
+      if (Array.isArray(msg.g) && msg.g.length >= 2) {
+        const gx = Number(msg.g[0]) || 0;
+        const gy = Number(msg.g[1]) || 0;
+        const gz = msg.g.length >= 3 ? (Number(msg.g[2]) || 0) : 0;
+        gyroModeTag.textContent = msg.g.length >= 3 ? 'rate (3-axis)' : 'tilt (2-axis)';
+        setGyroBar(gyroBarX, gyroNumX, gx);
+        setGyroBar(gyroBarY, gyroNumY, gy);
+        setGyroBar(gyroBarZ, gyroNumZ, gz);
+        gyroReadout.textContent = msg.g.length >= 3
+          ? `g: ${fmtAxis(gx)}, ${fmtAxis(gy)}, ${fmtAxis(gz)}`
+          : `g: ${fmtAxis(gx)}, ${fmtAxis(gy)}`;
+      } else {
+        gyroModeTag.textContent = 'off';
+        setGyroBar(gyroBarX, gyroNumX, 0);
+        setGyroBar(gyroBarY, gyroNumY, 0);
+        setGyroBar(gyroBarZ, gyroNumZ, 0);
+        gyroReadout.textContent = 'g: off (enable below)';
+      }
+    }
+
+    function zeroControls() {
+      viz.tlx = 0; viz.tly = 0; viz.trx = 0; viz.try_ = 0;
+      leftVal.textContent = `L:${fmtAxis(0)},${fmtAxis(0)}`;
+      rightVal.textContent = `R:${fmtAxis(0)},${fmtAxis(0)}`;
+      for (const el of Object.values(keyCells)) el.classList.remove('on');
+      updateAuxTelemetry({}, new Set());
+    }
+
+    function randomCode(len = 4) {
+      const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const bytes = new Uint8Array(len);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    }
+
+    function sendCmd(patch, { silent = false } = {}) {
+      if (!mqtt || mqtt.state !== 'connected' || !currentTopic) return;
+      const json = JSON.stringify(patch);
+      mqtt.publish(`${currentTopic}/cmd`, json);
+      if (!silent) {
+        flashSyncStatus(`Sent /cmd → ${json}`);
+      }
+    }
+
+    function getFullConfig() {
+      const cfg = {
+        layout: currentLayout,
+        gyro: auxGyroSelect.value || false,
+        touchpad: centerTouchpadChk.checked ? touchpadModeSelect.value : false,
+        trackball: trackballModeSelect.value || 'vel',
+        dpad: currentDpad,
+        rate: currentRate,
+        tapBuzz: currentTapBuzz,
+        dpadStick: currentDpadStick,
+        invertGyroY: currentInvertGyroY,
+        debug: currentDebug,
+        label: currentName.trim() || 'QRmote',
+      };
+      if (cfg.gyro && gyroGateSelect.value) cfg.gyroGate = gyroGateSelect.value;
+      if (customActive) {
+        cfg.left = getBuilderLeft();
+        cfg.center = getBuilderCenter();
+        cfg.right = getBuilderRight();
+        cfg.buttons = getBuilderButtons();
+        if (customHwheelCfg) cfg.hwheel = customHwheelCfg;
+        if (customVwheelCfg) cfg.vwheel = customVwheelCfg;
+        if (customColor) cfg.color = customColor;
+      }
+      return cfg;
+    }
+
+    function syncTopDeckAux() {
+      const gVal = auxGyroSelect.value || '';
+      document.querySelectorAll('input[name="hostGyro"]').forEach((r) => {
+        r.checked = r.value === gVal;
+      });
+      const tpVal = centerTouchpadChk.checked ? touchpadModeSelect.value : '';
+      document.querySelectorAll('input[name="hostTouchpad"]').forEach((r) => {
+        r.checked = r.value === tpVal;
+      });
+      const tbVal = trackballModeSelect.value === 'delta' ? 'delta' : 'vel';
+      document.querySelectorAll('input[name="hostTrackball"]').forEach((r) => {
+        r.checked = r.value === tbVal;
+      });
+      tbModeTag.textContent = tbVal;
+    }
+
+    function syncControlsFromPhone(cfg) {
+      if (!cfg || typeof cfg !== 'object') return;
+      if (typeof cfg.layout === 'string' && cfg.layout !== currentLayout) {
+        const radio = document.querySelector(`input[name="hostLayout"][value="${cfg.layout}"]`);
+        if (radio) {
+          currentLayout = cfg.layout;
+          radio.checked = true;
+          loadStandardPresetIntoBuilder(currentLayout);
+        }
+      }
+      if (cfg.gyro === 'rate' || cfg.gyro === 'tilt' || cfg.gyro === false) {
+        auxGyroSelect.value = cfg.gyro || '';
+        getBuilderCenter();
+        syncTopDeckAux();
+        refreshBuilderJson();
+      }
+      if (cfg.touchpad === 'abs' || cfg.touchpad === 'delta' || cfg.touchpad === 'split' || cfg.touchpad === false) {
+        centerTouchpadChk.checked = Boolean(cfg.touchpad);
+        if (cfg.touchpad) touchpadModeSelect.value = cfg.touchpad;
+        getBuilderCenter();
+        syncTopDeckAux();
+        refreshBuilderJson();
+      }
+      if (cfg.trackball === 'vel' || cfg.trackball === 'delta') {
+        trackballModeSelect.value = cfg.trackball;
+        syncTopDeckAux();
+        refreshBuilderJson();
+      }
+      if (cfg.dpad === 4 || cfg.dpad === 8) {
+        const radio = document.querySelector(`input[name="hostDpad"][value="${cfg.dpad}"]`);
+        if (radio) {
+          currentDpad = cfg.dpad;
+          radio.checked = true;
+        }
+      }
+      if (Number.isFinite(Number(cfg.rate)) && Number(cfg.rate) >= 1) {
+        currentRate = Math.round(Math.min(60, Number(cfg.rate)));
+        document.querySelectorAll('input[name="hostRate"]').forEach((r) => {
+          r.checked = Number(r.value) === currentRate;
+        });
+      }
+      if (typeof cfg.tapBuzz === 'boolean') {
+        currentTapBuzz = cfg.tapBuzz;
+        tapBuzzToggle.checked = currentTapBuzz;
+      }
+      if (typeof cfg.dpadStick === 'boolean') {
+        currentDpadStick = cfg.dpadStick;
+        dpadStickToggle.checked = currentDpadStick;
+      }
+      if (typeof cfg.invertGyroY === 'boolean') {
+        currentInvertGyroY = cfg.invertGyroY;
+        invertGyroYToggle.checked = currentInvertGyroY;
+      }
+    }
+
+    function renderQr() {
+      const origin = window.location.origin;
+      const params = [`t=${currentTopic}`];
+      if (currentBrokerKey !== 'hivemq') {
+        params.push(`b=${currentBrokerKey}`);
+      }
+      const url = `${origin}/c?${params.join('&')}`;
+      qrUrlLink.textContent = url;
+      qrUrlLink.href = url;
+
+      if (typeof window.qrcode === 'function') {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
+      } else {
+        qrBox.textContent = 'QR ready: open link below';
+      }
+    }
+
+    function updateReceiverUi(msg, raw) {
+      const now = performance.now();
+      if (now < localDropUntil) return;
+
+      const senderId = sanitizeControllerId(msg.id);
+      const isLive = everConnected && (now - lastPacketAt <= LIVENESS_TIMEOUT_MS);
+
+      // Duplicate-phone collision policy using per-controller `id`
+      if (senderId && isLive && activeControllerId && senderId !== activeControllerId) {
+        if (dupPolicy === 'lock') {
+          if (now - (dupKickThrottle.get(senderId) || 0) >= 400) {
+            dupKickThrottle.set(senderId, now);
+            sendCmd({ to: senderId, kick: 'Controller slot is already in use' }, { silent: true });
+            flashSyncStatus(`Blocked duplicate #${senderId} (locked to #${activeControllerId})`);
+          }
+          return;
+        } else if (dupPolicy === 'ask') {
+          const btns = Array.isArray(msg.b) ? msg.b : [];
+          if (btns.includes('+') || btns.includes('p')) {
+            const oldId = activeControllerId;
+            activeControllerId = senderId;
+            dupKickThrottle.delete(senderId);
+            sendCmd({ to: oldId, kick: `Replaced by #${senderId}` }, { silent: true });
+            const cfg = getFullConfig();
+            cfg.to = senderId;
+            cfg.prompt = false;
+            sendCmd(cfg, { silent: true });
+            flashSyncStatus(`#${senderId} took over from #${oldId}`);
+          } else if (btns.includes('-') || btns.includes('m')) {
+            dupKickThrottle.delete(senderId);
+            sendCmd({ to: senderId, kick: `Kept #${activeControllerId} active` }, { silent: true });
+            flashSyncStatus(`Kept #${activeControllerId} active (#${senderId} cancelled)`);
+            return;
+          } else {
+            const lastAsked = dupKickThrottle.get(senderId) || 0;
+            if (!lastAsked || (msg.hello && now - lastAsked >= 500) || now - lastAsked >= 3000) {
+              dupKickThrottle.set(senderId, now);
+              sendCmd({
+                to: senderId,
+                prompt: {
+                  title: 'Controller in use',
+                  text: `Another phone (#${activeControllerId}) is active. Replace it as the controller?`,
+                  buttons: { '+': 'Take over', '-': 'Cancel' },
+                },
+              }, { silent: true });
+              flashSyncStatus(`Prompted #${senderId} to confirm replacing #${activeControllerId}`);
+            }
+            return;
+          }
+        } else if (dupPolicy === 'takeover') {
+          if (msg.hello) {
+            const oldId = activeControllerId;
+            activeControllerId = senderId;
+            sendCmd({ to: oldId, kick: 'Replaced by another controller' }, { silent: true });
+            flashSyncStatus(`Handed control to #${senderId} (kicked #${oldId})`);
+          } else {
+            return;
+          }
+        }
+      }
+
+      const idChanged = Boolean(senderId && senderId !== activeControllerId);
+      if (senderId && (!isLive || !activeControllerId || dupPolicy === 'allow')) {
+        activeControllerId = senderId;
+      }
+
+      const lx = Number(Array.isArray(msg.l) ? msg.l[0] : msg.lx) || 0;
+      const ly = Number(Array.isArray(msg.l) ? msg.l[1] : msg.ly) || 0;
+      const rx = Number(Array.isArray(msg.r) ? msg.r[0] : msg.rx) || 0;
+      const ry = Number(Array.isArray(msg.r) ? msg.r[1] : msg.ry) || 0;
+
+      viz.tlx = lx;
+      viz.tly = ly;
+      viz.trx = rx;
+      viz.try_ = ry;
+      leftVal.textContent = `L:${fmtAxis(lx)},${fmtAxis(ly)}`;
+      rightVal.textContent = `R:${fmtAxis(rx)},${fmtAxis(ry)}`;
+
+      const rawBtns = Array.isArray(msg.b) ? msg.b.slice(0, 32) : [];
+      const active = new Set(
+        rawBtns
+          .filter((x) => typeof x === 'string' && x.length > 0 && x.length <= 8)
+          .map((x) => (x === 'm' ? '-' : (x === 'p' ? '+' : x))),
+      );
+      for (const [code, el] of Object.entries(keyCells)) {
+        el.classList.toggle('on', active.has(code));
+      }
+      updateAuxTelemetry(msg, active);
+
+      const wasConnected = everConnected && isLive;
+      everConnected = true;
+      lastPacketAt = now;
+      packetTimestamps.push(now);
+      packetTimestamps = packetTimestamps.filter((t) => now - t <= 1000);
+      hzReadout.textContent = `${packetTimestamps.length} Hz`;
+      rawLog.textContent = `${currentTopic}/input  →  ${raw}`;
+
+      if (!wasConnected || msg.hello || idChanged) {
+        // Push full host config immediately when phone connects, reconnects, or hands off
+        const cfg = getFullConfig();
+        if (senderId && dupPolicy !== 'allow') cfg.to = senderId;
+        sendCmd(cfg, { silent: true });
+        flashSyncStatus(`Synced config to ${senderId ? '#' + senderId : 'controller'}`);
+      } else if (msg.cfg && typeof msg.cfg === 'object') {
+        // Keep test host UI in sync when user changes settings on the phone
+        syncControlsFromPhone(msg.cfg);
+        flashSyncStatus('Updated from controller settings');
+      }
+    }
+
+    setInterval(() => {
+      const now = performance.now();
+      packetTimestamps = packetTimestamps.filter((t) => now - t <= 1000);
+      hzReadout.textContent = `${packetTimestamps.length} Hz`;
+
+      if (!everConnected) {
+        livenessBar.dataset.contact = 'waiting';
+        contactDot.dataset.state = 'waiting';
+        contactText.textContent = 'Waiting for phone controller…';
+        contactAge.textContent = 'timeout: 1.5 s';
+        return;
+      }
+
+      const silenceMs = Math.round(now - lastPacketAt);
+      if (silenceMs > LIVENESS_TIMEOUT_MS) {
+        livenessBar.dataset.contact = 'lost';
+        contactDot.dataset.state = 'lost';
+        contactText.textContent = 'Contact lost (>1.5 s): inputs safely zeroed';
+        contactAge.textContent = `silent ${(silenceMs / 1000).toFixed(1)} s`;
+        activeControllerId = null;
+        zeroControls();
+      } else {
+        livenessBar.dataset.contact = 'active';
+        contactDot.dataset.state = 'connected';
+        const idSuffix = activeControllerId ? ` · #${activeControllerId}` : '';
+        contactText.textContent = `${currentName.trim() || 'QRmote'} active${idSuffix}`;
+        contactAge.textContent = `last: ${silenceMs} ms`;
+      }
+    }, 120);
+
+    function startSession() {
+      currentTopic = `qrmote-demo/${randomCode(6)}`;
+      everConnected = false;
+      activeControllerId = null;
+      dupKickThrottle.clear();
+      lastPacketAt = 0;
+      localDropUntil = 0;
+      packetTimestamps = [];
+      zeroControls();
+      renderQr();
+      syncStatus.textContent = 'Change anytime · synced both ways with phone settings';
+      syncStatus.classList.remove('highlight');
+      rawLog.textContent = `Listening on ${currentTopic}/input. Scan the QR code on your phone to test.`;
+
+      if (mqtt) mqtt.disconnect();
+      clearTimeout(hostConnTimer);
+      wifiWarn.classList.remove('visible');
+      hostConnTimer = setTimeout(() => {
+        if (!mqtt || mqtt.state !== 'connected') wifiWarn.classList.add('visible');
+      }, 5500);
+
+      const brokerUrl = resolveBroker(currentBrokerKey);
+      mqtt = new MqttWssClient({
+        brokerUrl,
+        clientIdPrefix: 'host_',
+        onStateChange: (st) => {
+          hostDot.dataset.state = st;
+          const hostName = (() => { try { return new URL(brokerUrl).hostname; } catch { return 'broker'; } })();
+          hostStatus.textContent =
+            st === 'connected' ? `Listening on ${currentTopic} (${hostName})` :
+            st === 'reconnecting' ? 'Reconnecting to broker…' :
+            st === 'connecting' ? 'Connecting to broker…' : 'Disconnected';
+          if (st === 'connected') {
+            clearTimeout(hostConnTimer);
+            wifiWarn.classList.remove('visible');
+          } else {
+            clearTimeout(hostConnTimer);
+            hostConnTimer = setTimeout(() => {
+              if (!mqtt || mqtt.state !== 'connected') wifiWarn.classList.add('visible');
+            }, 5500);
+          }
+        },
+        onMessage: (_topic, payload) => {
+          if (typeof payload !== 'string' || payload.length === 0 || payload.length > MAX_INPUT_BYTES) return;
+          try {
+            const parsed = JSON.parse(payload);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+            updateReceiverUi(parsed, payload);
+          } catch {}
+        },
+      });
+      mqtt.subscribe(`${currentTopic}/input`);
+      mqtt.connect();
+    }
+
+    document.querySelectorAll('input[name="hostLayout"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          currentLayout = r.value;
+          loadStandardPresetIntoBuilder(currentLayout);
+          sendCmd({ layout: currentLayout });
+        }
+      });
+    });
+
+    document.querySelectorAll('input[name="hostDpad"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          currentDpad = Number(r.value) === 4 ? 4 : 8;
+          refreshBuilderJson();
+          sendCmd({ dpad: currentDpad });
+        }
+      });
+    });
+
+    document.querySelectorAll('input[name="hostGyro"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          auxGyroSelect.value = r.value;
+          getBuilderCenter();
+          syncTopDeckAux();
+          refreshBuilderJson();
+          const patch = { gyro: r.value || false };
+          if (r.value && gyroGateSelect.value) patch.gyroGate = gyroGateSelect.value;
+          sendCmd(patch);
+        }
+      });
+    });
+
+    document.querySelectorAll('input[name="hostTouchpad"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          if (r.value) {
+            centerTouchpadChk.checked = true;
+            touchpadModeSelect.value = r.value;
+          } else {
+            centerTouchpadChk.checked = false;
+          }
+          getBuilderCenter();
+          syncTopDeckAux();
+          refreshBuilderJson();
+          sendCmd({ touchpad: r.value || false });
+        }
+      });
+    });
+
+    document.querySelectorAll('input[name="hostTrackball"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          trackballModeSelect.value = r.value === 'delta' ? 'delta' : 'vel';
+          syncTopDeckAux();
+          refreshBuilderJson();
+          sendCmd({ trackball: trackballModeSelect.value });
+        }
+      });
+    });
+
+    document.querySelectorAll('input[name="hostRate"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) {
+          currentRate = Number(r.value);
+          sendCmd({ rate: currentRate });
+        }
+      });
+    });
+
+    nameInput.addEventListener('input', () => {
+      currentName = nameInput.value;
+      refreshBuilderJson();
+      clearTimeout(nameDebounceTimer);
+      nameDebounceTimer = setTimeout(() => {
+        sendCmd({ label: currentName.trim() || 'QRmote' });
+      }, 200);
+    });
+
+    brokerSelect.addEventListener('change', () => {
+      currentBrokerKey = brokerSelect.value;
+      startSession();
+    });
+
+    tapBuzzToggle.addEventListener('change', () => {
+      currentTapBuzz = tapBuzzToggle.checked;
+      sendCmd({ tapBuzz: currentTapBuzz });
+    });
+
+    dpadStickToggle.addEventListener('change', () => {
+      currentDpadStick = dpadStickToggle.checked;
+      sendCmd({ dpadStick: currentDpadStick });
+    });
+
+    invertGyroYToggle.addEventListener('change', () => {
+      currentInvertGyroY = invertGyroYToggle.checked;
+      sendCmd({ invertGyroY: currentInvertGyroY });
+    });
+
+    debugToggle.addEventListener('change', () => {
+      currentDebug = debugToggle.checked;
+      sendCmd({ debug: currentDebug });
+    });
+
+    document.getElementById('newRoomBtn').addEventListener('click', startSession);
+
+    document.getElementById('sendRumbleBtn').addEventListener('click', () => {
+      const preset = document.getElementById('rumbleSelect').value;
+      sendCmd({ rumble: preset });
+    });
+
+    // ---------- Interactive Custom Layout Builder ----------
+    const BTN_CODES = ['2', '1', '3', '4', '-', '+', 'n', 'w', 'e', 's'];
+    const BTN_NAMES = {
+      2: 'L2 / ZL', 1: 'L1 / L', 3: 'R1 / R', 4: 'R2 / ZR',
+      '-': 'Center L', '+': 'Center R', n: 'North', w: 'West', e: 'East', s: 'South',
+    };
+    const PRESET_DEFAULTS = {
+      ps: { left: ['dpad', 'stick'], center: ['touchpad', 'sys'], right: ['face', 'stick'], touchpad: 'abs', gyro: false, buttons: { 2: 'L2', 1: 'L1', 3: 'R1', 4: 'R2', '-': 'Create', '+': 'Options', n: '△', w: '□', e: '○', s: '✕' } },
+      xbox: { left: ['stick', 'dpad'], center: ['sys'], right: ['face', 'stick'], touchpad: false, gyro: false, buttons: { 2: 'LT', 1: 'LB', 3: 'RB', 4: 'RT', '-': 'View', '+': 'Menu', n: 'Y', w: 'X', e: 'B', s: 'A' } },
+      switch: { left: ['stick', 'dpad'], center: ['sys'], right: ['face', 'stick'], touchpad: false, gyro: false, buttons: { 2: 'ZL', 1: 'L', 3: 'R', 4: 'ZR', '-': '−', '+': '+', n: 'X', w: 'Y', e: 'A', s: 'B' } },
+      retro: { left: ['dpad'], center: ['sys'], right: ['face'], touchpad: false, gyro: false, buttons: { 1: 'L', 3: 'R', '-': 'Select', '+': 'Start', n: 'X', w: 'Y', e: 'A', s: 'B' } },
+      mini: { left: ['stick'], center: [], right: ['face'], touchpad: false, gyro: false, buttons: { n: '△', w: '□', e: '○', s: '✕' } },
+      trackball: { left: ['trackball'], center: [], right: ['face'], touchpad: false, trackball: 'vel', gyro: false, buttons: { n: '△', w: '□', e: '○', s: '✕' } },
+      gyro: { left: ['gyro'], center: [], right: ['face'], touchpad: false, gyro: 'tilt', buttons: { n: '△', w: '□', e: '○', s: '✕' } },
+      wheel: { left: [], center: ['hwheel', 'sys'], right: [], touchpad: false, hwheel: { detent: 1, step: 0.4, friction: 5.5 }, gyro: false, buttons: { '-': '↩ Back' } },
+      trackpad: { left: [], center: ['touchpad'], right: [], touchpad: 'delta', gyro: false, buttons: {} },
+    };
+    const BUILDER_PRESETS = {
+      ps5: {
+        layout: 'ps', dpad: 8,
+        left: ['dpad', 'stick'], center: ['touchpad', 'sys'], right: ['face', 'stick'],
+        touchpad: 'abs', trackball: 'vel', gyro: 'rate', gyroGate: '',
+        buttons: { 2: 'L2', 1: 'L1', 3: 'R1', 4: 'R2', '-': 'Create', '+': 'Options', n: '△', w: '□', e: '○', s: '✕' },
+        color: '', label: 'PS5 DualSense',
+      },
+      wheel_h: {
+        layout: 'mini', dpad: 8,
+        left: [], center: ['hwheel', 'sys'], right: [],
+        touchpad: false, trackball: 'vel', gyro: false, gyroGate: '',
+        hwheel: { detent: 1, step: 0.45, friction: 5.5, label: 'GAMES', pos: 0 },
+        buttons: { '-': '↩ Back' },
+        color: '#00e5ff', label: 'Scroll Drum',
+      },
+      wheel_dual: {
+        layout: 'mini', dpad: 8,
+        left: ['vwheel'], center: ['hwheel', 'sys'], right: [],
+        touchpad: false, trackball: 'vel', gyro: false, gyroGate: '',
+        hwheel: { detent: 1, step: 0.36, friction: 5.5, label: 'TIME', pos: 0 },
+        vwheel: { detent: 1, step: 0.34, friction: 5.5, label: 'CH', min: 0, max: 12, pos: 0 },
+        buttons: { '-': '↩ Back', '+': '🏠 Home' },
+        color: '#38bdf8', label: 'Dual Wheels',
+      },
+      steam: {
+        layout: 'xbox', dpad: 8,
+        left: ['stick'], center: ['sys'], right: ['face', 'trackball'],
+        touchpad: false, trackball: 'vel', gyro: 'rate', gyroGate: '',
+        buttons: { 2: 'LT', 1: 'LB', 3: 'RB', 4: 'RT', '-': 'View', '+': 'Menu', n: 'Y', w: 'X', e: 'B', s: 'A' },
+        color: '#00e5ff', label: 'Steam Orb',
+      },
+      center_orb: {
+        layout: 'mini', dpad: 8,
+        left: [], center: ['trackball'], right: [],
+        touchpad: false, trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: {},
+        color: '#00e5ff', label: 'Center Orb',
+      },
+      gyro2: {
+        layout: 'mini', dpad: 8,
+        left: ['gyro'], center: ['sys'], right: ['face'],
+        touchpad: false, trackball: 'vel', gyro: 'tilt', gyroGate: '',
+        buttons: { s: 'Hop', e: 'Brake', '+': '↺' },
+        color: '#38bdf8', label: 'Gyro + 2 Btns',
+      },
+      custom: {
+        layout: 'mini', dpad: 8,
+        left: ['stick'], center: ['sys'], right: ['face', 'stick'],
+        touchpad: 'abs', trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: { 1: '🛡', 3: '⚡', n: '🔍', w: 'Scan', e: 'Fire', s: 'Jump', '-': '⏯', '+': '↺' },
+        color: '#f59e0b', label: 'Custom layout',
+      },
+      media: {
+        layout: 'mini', dpad: 8,
+        left: ['dpad'], center: ['sys'], right: ['face'],
+        touchpad: 'abs', trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: { 1: '⏮', 3: '⏭', n: '🔊', w: '⏪', e: '⏩', s: '🔇', '-': '⏸', '+': '▶' },
+        color: '#38bdf8', label: 'Media remote',
+      },
+      trackpad: {
+        layout: 'mini', dpad: 8,
+        left: [], center: ['touchpad'], right: [],
+        touchpad: 'delta', trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: {},
+        color: '#00e5ff', label: 'Trackpad',
+      },
+      orbit: {
+        layout: 'mini', dpad: 8,
+        left: ['trackball'], center: ['sys'], right: ['face'],
+        touchpad: false, trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: { w: '◀', e: '▶', s: 'Zoom', n: 'Style', '+': '↺' },
+        color: '#00e5ff', label: '3D Orbit',
+      },
+      arena: {
+        layout: 'xbox', dpad: 8,
+        left: ['stick'], center: ['sys'], right: ['face', 'stick'],
+        touchpad: 'abs', trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: { s: 'Dash', e: 'Fire', '+': 'Restart' },
+        color: '#22c55e', label: 'Bumper Arena',
+      },
+      cycles: {
+        layout: 'retro', dpad: 4,
+        left: ['dpad'], center: ['sys'], right: ['face'],
+        touchpad: 'abs', trackball: 'vel', gyro: false, gyroGate: '',
+        buttons: { s: 'Boost', '+': 'Restart' },
+        color: '#8b7cf6', label: 'Light-Cycles',
+      },
+    };
+    const ICON_PALETTE_ITEMS = [
+      ['▶', 'Play'], ['⏸', 'Pause'], ['⏯', 'Play / Pause'], ['⏹', 'Stop'],
+      ['⏮', 'Previous'], ['⏭', 'Next'], ['⏪', 'Rewind'], ['⏩', 'Fast forward'], ['⏺', 'Record'],
+      ['◀', 'Left'], ['▲', 'Up'], ['▼', 'Down'], ['←', 'Arrow left'], ['→', 'Arrow right'], ['↑', 'Arrow up'], ['↓', 'Arrow down'],
+      ['↩', 'Go back / Return'], ['↰', 'Up one folder'], ['↺', 'Restart / Undo'], ['↻', 'Reload / Redo'],
+      ['△', 'Triangle'], ['○', 'Circle'], ['✕', 'Cross'], ['□', 'Square'],
+      ['☰', 'Menu'], ['🏠', 'Home'], ['🔊', 'Volume'], ['🔇', 'Mute'],
+      ['🛡', 'Shield'], ['⚡', 'Boost / Bolt'], ['🔍', 'Search / Zoom'], ['🎯', 'Target'],
+      ['★', 'Star'], ['✓', 'Check'], ['♥', 'Heart'], ['➕', 'Plus'], ['➖', 'Minus'],
+    ];
+
+    const builderBadge = document.getElementById('builderBadge');
+    const leftSlot1 = document.getElementById('leftSlot1');
+    const leftSlot2 = document.getElementById('leftSlot2');
+    const centerTouchpadChk = document.getElementById('centerTouchpadChk');
+    const centerTrackballChk = document.getElementById('centerTrackballChk');
+    const centerHwheelChk = document.getElementById('centerHwheelChk');
+    const centerVwheelChk = document.getElementById('centerVwheelChk');
+    const centerGyroChk = document.getElementById('centerGyroChk');
+    const centerSysChk = document.getElementById('centerSysChk');
+    const touchpadModeSelect = document.getElementById('touchpadModeSelect');
+    const trackballModeSelect = document.getElementById('trackballModeSelect');
+    const auxGyroSelect = document.getElementById('auxGyroSelect');
+    const gyroGateSelect = document.getElementById('gyroGateSelect');
+    const rightSlot1 = document.getElementById('rightSlot1');
+    const rightSlot2 = document.getElementById('rightSlot2');
+    const customColorPicker = document.getElementById('customColorPicker');
+    const customColorHex = document.getElementById('customColorHex');
+    const focusedSlotHint = document.getElementById('focusedSlotHint');
+    const iconPaletteEl = document.getElementById('iconPalette');
+    const customCmdInput = document.getElementById('customCmdInput');
+    const copyCustomCmdBtn = document.getElementById('copyCustomCmdBtn');
+
+    const slotBoxes = {};
+    const slotChecks = {};
+    const slotInputs = {};
+    for (const code of BTN_CODES) {
+      slotBoxes[code] = document.querySelector(`[data-btn-slot="${code}"]`);
+      slotChecks[code] = document.querySelector(`[data-btn-enable="${code}"]`);
+      slotInputs[code] = document.querySelector(`[data-btn-text="${code}"]`);
+    }
+
+    let customActive = false;
+    let activePresetKey = '';
+    let customColor = '';
+    let customHwheelCfg = null;
+    let customVwheelCfg = null;
+    let focusedBtnCode = '-';
+    let builderPushTimer = null;
+
+    function updateFocusedHint(code) {
+      focusedBtnCode = code;
+      focusedSlotHint.innerHTML = `Target: ${BTN_NAMES[code] || code} (<code>${code}</code>)`;
+    }
+
+    const tabDefaultBtn = document.getElementById('tabDefaultBtn');
+    const tabCustomBtn = document.getElementById('tabCustomBtn');
+    const panelDefault = document.getElementById('panelDefault');
+    const panelCustom = document.getElementById('panelCustom');
+
+    function setActiveConfigTab(tabName) {
+      const isCustom = tabName === 'custom';
+      tabDefaultBtn.classList.toggle('active', !isCustom);
+      tabDefaultBtn.setAttribute('aria-selected', String(!isCustom));
+      tabCustomBtn.classList.toggle('active', isCustom);
+      tabCustomBtn.setAttribute('aria-selected', String(isCustom));
+      panelDefault.hidden = isCustom;
+      panelCustom.hidden = !isCustom;
+    }
+
+    tabDefaultBtn.addEventListener('click', () => setActiveConfigTab('default'));
+    tabCustomBtn.addEventListener('click', () => setActiveConfigTab('custom'));
+
+    function setBuilderActive(isCustom, presetKey = '') {
+      customActive = isCustom;
+      activePresetKey = presetKey;
+      builderBadge.textContent = isCustom
+        ? (presetKey ? `Custom (${presetKey}) · synced on connect` : 'Custom active · synced on connect')
+        : `Preset defaults (${currentLayout})`;
+      builderBadge.classList.toggle('active', isCustom);
+      tabCustomBtn.classList.toggle('has-custom', isCustom);
+      document.querySelectorAll('[data-builder-preset]').forEach((btn) => {
+        btn.classList.toggle('active', Boolean(presetKey) && btn.dataset.builderPreset === presetKey);
+      });
+    }
+
+    function normalizeBuilderSlots() {
+      const l1 = leftSlot1.value;
+      leftSlot2.disabled = !l1;
+      if (!l1 || leftSlot2.value === l1) {
+        leftSlot2.value = '';
+      }
+
+      const r1 = rightSlot1.value;
+      rightSlot2.disabled = !r1;
+      if (!r1 || rightSlot2.value === r1) {
+        rightSlot2.value = '';
+      }
+    }
+
+    function getBuilderLeft() {
+      normalizeBuilderSlots();
+      const list = [];
+      if (leftSlot1.value) list.push(leftSlot1.value);
+      if (leftSlot2.value) list.push(leftSlot2.value);
+      return list;
+    }
+
+    function getBuilderCenter() {
+      const list = [];
+      if (centerTouchpadChk.checked) list.push('touchpad');
+      if (centerTrackballChk.checked && list.length < 2) list.push('trackball');
+      if (centerHwheelChk.checked && list.length < 2) list.push('hwheel');
+      if (centerVwheelChk.checked && list.length < 2) list.push('vwheel');
+      if (centerGyroChk.checked && list.length < 2) list.push('gyro');
+      if (centerSysChk.checked && list.length < 2) list.push('sys');
+      touchpadModeSelect.disabled = !centerTouchpadChk.checked;
+      gyroGateSelect.disabled = !auxGyroSelect.value;
+      return list;
+    }
+
+    function getBuilderRight() {
+      normalizeBuilderSlots();
+      const list = [];
+      if (rightSlot1.value) list.push(rightSlot1.value);
+      if (rightSlot2.value) list.push(rightSlot2.value);
+      return list;
+    }
+
+    function getBuilderButtons() {
+      const map = {};
+      for (const code of BTN_CODES) {
+        const enabled = slotChecks[code].checked;
+        const val = slotInputs[code].value.trim().slice(0, 16);
+        slotBoxes[code].classList.toggle('slot-off', !enabled || !val);
+        if (enabled && val) {
+          map[code] = val;
+        }
+      }
+      return map;
+    }
+
+    function updateColorUi(hex) {
+      customColor = hex || '';
+      customColorHex.textContent = customColor || 'auto';
+      if (customColor) customColorPicker.value = customColor;
+      document.querySelectorAll('#colorSwatches .swatch-btn').forEach((btn) => {
+        btn.classList.toggle('active', (btn.dataset.color || '').toLowerCase() === customColor.toLowerCase());
+      });
+    }
+
+    function buildCustomPayload() {
+      const left = getBuilderLeft();
+      const center = getBuilderCenter();
+      const right = getBuilderRight();
+      const buttons = getBuilderButtons();
+      const hasTb = left.includes('trackball') || center.includes('trackball') || right.includes('trackball');
+      const hasHw = left.includes('hwheel') || center.includes('hwheel') || right.includes('hwheel');
+      const hasVw = left.includes('vwheel') || center.includes('vwheel') || right.includes('vwheel');
+      const payload = {
+        layout: currentLayout,
+        left,
+        center,
+        right,
+        buttons,
+      };
+      if (center.includes('touchpad')) {
+        payload.touchpad = touchpadModeSelect.value;
+      }
+      if (hasTb) {
+        payload.trackball = trackballModeSelect.value || 'vel';
+      }
+      if (hasHw && customHwheelCfg) {
+        payload.hwheel = customHwheelCfg;
+      }
+      if (hasVw && customVwheelCfg) {
+        payload.vwheel = customVwheelCfg;
+      }
+      if (auxGyroSelect.value) {
+        payload.gyro = auxGyroSelect.value;
+        if (gyroGateSelect.value) payload.gyroGate = gyroGateSelect.value;
+      } else {
+        payload.gyro = false;
+      }
+      if (currentDpad === 4) payload.dpad = 4;
+      if (customColor) payload.color = customColor;
+      const lbl = currentName.trim();
+      if (lbl && lbl !== 'QRmote') payload.label = lbl;
+      return payload;
+    }
+
+    function refreshBuilderJson() {
+      customCmdInput.value = JSON.stringify(buildCustomPayload());
+    }
+
+    function pushBuilderCmd({ immediate = false } = {}) {
+      const left = getBuilderLeft();
+      const center = getBuilderCenter();
+      if ((left.includes('gyro') || center.includes('gyro')) && !auxGyroSelect.value) {
+        auxGyroSelect.value = 'tilt';
+        getBuilderCenter();
+      }
+      syncTopDeckAux();
+      refreshBuilderJson();
+      const sendNow = () => {
+        const payload = buildCustomPayload();
+        if (!customColor) payload.color = '';
+        sendCmd(payload);
+      };
+      clearTimeout(builderPushTimer);
+      if (immediate) sendNow();
+      else builderPushTimer = setTimeout(sendNow, 140);
+    }
+
+    function applyConfigToBuilderUi(cfg, { markCustom = true, presetKey = '', push = true } = {}) {
+      if (typeof cfg.layout === 'string' && PRESET_DEFAULTS[cfg.layout]) {
+        currentLayout = cfg.layout;
+        const r = document.querySelector(`input[name="hostLayout"][value="${cfg.layout}"]`);
+        if (r) r.checked = true;
+      }
+      if (cfg.dpad === 4 || cfg.dpad === 8) {
+        currentDpad = cfg.dpad;
+        const r = document.querySelector(`input[name="hostDpad"][value="${cfg.dpad}"]`);
+        if (r) r.checked = true;
+      }
+      if (typeof cfg.label === 'string') {
+        currentName = cfg.label;
+        nameInput.value = cfg.label;
+      }
+
+      const left = Array.isArray(cfg.left) ? cfg.left : (PRESET_DEFAULTS[currentLayout]?.left || []);
+      const center = Array.isArray(cfg.center) ? cfg.center : (PRESET_DEFAULTS[currentLayout]?.center || ['sys']);
+      const right = Array.isArray(cfg.right) ? cfg.right : (PRESET_DEFAULTS[currentLayout]?.right || []);
+      leftSlot1.value = left[0] || '';
+      leftSlot2.value = left[1] || '';
+      centerTouchpadChk.checked = center.includes('touchpad');
+      centerTrackballChk.checked = center.includes('trackball');
+      centerHwheelChk.checked = center.includes('hwheel');
+      centerVwheelChk.checked = center.includes('vwheel');
+      centerGyroChk.checked = center.includes('gyro');
+      centerSysChk.checked = center.includes('sys');
+      customHwheelCfg = (cfg.hwheel && typeof cfg.hwheel === 'object') ? { ...cfg.hwheel } : null;
+      customVwheelCfg = (cfg.vwheel && typeof cfg.vwheel === 'object') ? { ...cfg.vwheel } : null;
+      touchpadModeSelect.value = (cfg.touchpad === 'delta' || cfg.touchpad === 'split') ? cfg.touchpad : 'abs';
+      trackballModeSelect.value = cfg.trackball === 'delta' ? 'delta' : 'vel';
+      auxGyroSelect.value = (cfg.gyro === 'rate' || cfg.gyro === 'tilt') ? cfg.gyro : '';
+      gyroGateSelect.value = (cfg.gyroGate === 'r' || cfg.gyroGate === 'tp') ? cfg.gyroGate : '';
+      rightSlot1.value = right[0] || '';
+      rightSlot2.value = right[1] || '';
+      normalizeBuilderSlots();
+      getBuilderCenter();
+      syncTopDeckAux();
+
+      const btns = (cfg.buttons && typeof cfg.buttons === 'object') ? cfg.buttons : (PRESET_DEFAULTS[currentLayout]?.buttons || {});
+      for (const code of BTN_CODES) {
+        const val = typeof btns[code] === 'string' ? btns[code].trim().slice(0, 16) : '';
+        slotChecks[code].checked = val.length > 0;
+        if (val.length > 0 || markCustom) {
+          slotInputs[code].value = val;
+        }
+        slotBoxes[code].classList.toggle('slot-off', !val);
+      }
+
+      updateColorUi(typeof cfg.color === 'string' ? cfg.color : '');
+      setBuilderActive(markCustom, presetKey);
+      refreshBuilderJson();
+      if (push) pushBuilderCmd({ immediate: true });
+    }
+
+    function loadStandardPresetIntoBuilder(layoutKey) {
+      const def = PRESET_DEFAULTS[layoutKey] || PRESET_DEFAULTS.ps;
+      applyConfigToBuilderUi(
+        { layout: layoutKey, left: def.left, center: def.center, right: def.right, touchpad: def.touchpad, trackball: def.trackball, hwheel: def.hwheel, gyro: def.gyro, gyroGate: '', buttons: def.buttons, color: '' },
+        { markCustom: false, presetKey: '', push: false },
+      );
+    }
+
+    // Populate quick vector icon palette
+    for (const [ch, title] of ICON_PALETTE_ITEMS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'icon-chip';
+      btn.textContent = ch;
+      btn.title = `${title} (${ch})`;
+      btn.addEventListener('click', () => {
+        const code = focusedBtnCode || '-';
+        slotInputs[code].value = ch;
+        slotChecks[code].checked = true;
+        slotInputs[code].focus();
+        setBuilderActive(true);
+        pushBuilderCmd({ immediate: true });
+      });
+      iconPaletteEl.appendChild(btn);
+    }
+
+    // Wire widget dropdowns, center touchpad/trackball/wheels/gyro & independent gyro controls
+    [leftSlot1, leftSlot2, rightSlot1, rightSlot2, centerTouchpadChk, centerTrackballChk, centerHwheelChk, centerVwheelChk, centerGyroChk, centerSysChk, touchpadModeSelect, trackballModeSelect, auxGyroSelect, gyroGateSelect].forEach((ctrl) => {
+      ctrl.addEventListener('change', () => {
+        normalizeBuilderSlots();
+        getBuilderCenter();
+        syncTopDeckAux();
+        setBuilderActive(true);
+        pushBuilderCmd({ immediate: true });
+      });
+    });
+
+    // Wire lightbar color swatches & picker
+    document.querySelectorAll('#colorSwatches .swatch-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        updateColorUi(btn.dataset.color || '');
+        setBuilderActive(true);
+        pushBuilderCmd({ immediate: true });
+      });
+    });
+    customColorPicker.addEventListener('input', () => {
+      updateColorUi(customColorPicker.value);
+      setBuilderActive(true);
+      pushBuilderCmd();
+    });
+
+    // Wire all 10 button slots
+    for (const code of BTN_CODES) {
+      slotInputs[code].addEventListener('focus', () => updateFocusedHint(code));
+      slotInputs[code].addEventListener('input', () => {
+        const hasText = slotInputs[code].value.trim().length > 0;
+        slotChecks[code].checked = hasText;
+        setBuilderActive(true);
+        pushBuilderCmd();
+      });
+      slotChecks[code].addEventListener('change', () => {
+        updateFocusedHint(code);
+        if (slotChecks[code].checked && !slotInputs[code].value.trim()) {
+          slotInputs[code].value = PRESET_DEFAULTS[currentLayout]?.buttons?.[code] || code.toUpperCase();
+        }
+        setBuilderActive(true);
+        pushBuilderCmd({ immediate: true });
+      });
+    }
+
+    // Wire builder preset chips
+    document.querySelectorAll('[data-builder-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.builderPreset;
+        if (key === 'clear') {
+          for (const code of BTN_CODES) {
+            slotChecks[code].checked = false;
+            slotInputs[code].value = '';
+            slotBoxes[code].classList.add('slot-off');
+          }
+          setBuilderActive(true, '');
+          pushBuilderCmd({ immediate: true });
+          return;
+        }
+        const preset = BUILDER_PRESETS[key];
+        if (preset) {
+          applyConfigToBuilderUi(preset, { markCustom: true, presetKey: key, push: true });
+        }
+      });
+    });
+
+    // Copy & raw JSON send (2-way sync into builder)
+    copyCustomCmdBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(customCmdInput.value);
+        copyCustomCmdBtn.textContent = 'Copied!';
+        setTimeout(() => { copyCustomCmdBtn.textContent = 'Copy JSON'; }, 1400);
+      } catch {
+        customCmdInput.select();
+      }
+    });
+    document.getElementById('sendCustomCmdBtn').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(customCmdInput.value);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          applyConfigToBuilderUi(parsed, { markCustom: true, presetKey: '', push: false });
+          sendCmd(parsed);
+        }
+      } catch {
+        flashSyncStatus('Invalid JSON in custom /cmd');
+      }
+    });
+
+    dupPolicySelect.addEventListener('change', () => {
+      dupPolicy = dupPolicySelect.value;
+      dupKickThrottle.clear();
+      flashSyncStatus(`Duplicate phone policy: ${dupPolicySelect.options[dupPolicySelect.selectedIndex].text}`);
+    });
+
+    redirectTopicBtn.addEventListener('click', () => {
+      if (!mqtt || mqtt.state !== 'connected' || !currentTopic) return;
+      const oldTopic = currentTopic;
+      const nextTopic = `qrmote-demo/${randomCode(6)}`;
+      mqtt.subscribe(`${nextTopic}/input`);
+      const cmd = { topic: nextTopic };
+      if (activeControllerId) cmd.to = activeControllerId;
+      mqtt.publish(`${oldTopic}/cmd`, JSON.stringify(cmd));
+      mqtt.unsubscribe(`${oldTopic}/input`);
+      currentTopic = nextTopic;
+      renderQr();
+      const brokerUrl = resolveBroker(currentBrokerKey);
+      const hostName = (() => { try { return new URL(brokerUrl).hostname; } catch { return 'broker'; } })();
+      hostStatus.textContent = `Listening on ${currentTopic} (${hostName})`;
+      flashSyncStatus(`Redirected ${activeControllerId ? '#' + activeControllerId : 'phone'} → ${nextTopic}`);
+    });
+
+    kickPhoneBtn.addEventListener('click', () => {
+      if (!mqtt || mqtt.state !== 'connected' || !currentTopic) return;
+      const cmd = { kick: 'Disconnected by test host' };
+      if (activeControllerId) cmd.to = activeControllerId;
+      sendCmd(cmd);
+      activeControllerId = null;
+      everConnected = false;
+      lastPacketAt = 0;
+      zeroControls();
+    });
+
+    testDropBtn.addEventListener('click', () => {
+      // Local host-side drop simulation: ignores incoming packets for 3s to exercise the liveness timeout
+      localDropUntil = performance.now() + 3000;
+      if (!everConnected) {
+        everConnected = true;
+        lastPacketAt = performance.now() - 1600;
+      }
+      testDropBtn.textContent = 'Simulating drop (3s)…';
+      setTimeout(() => { testDropBtn.textContent = 'Test losing contact (3s)'; }, 3000);
+    });
+
+    // Initialize builder (supports /test?preset=custom or ?preset=media from landing page)
+    const initialPresetKey = (new URLSearchParams(window.location.search).get('preset') || '').trim().toLowerCase();
+    if (BUILDER_PRESETS[initialPresetKey]) {
+      applyConfigToBuilderUi(BUILDER_PRESETS[initialPresetKey], {
+        markCustom: true,
+        presetKey: initialPresetKey,
+        push: false,
+      });
+      setActiveConfigTab('custom');
+    } else {
+      loadStandardPresetIntoBuilder(currentLayout);
+      setActiveConfigTab('default');
+    }
+
+    startSession();
+  </script>
+  <script>window.goatcounter = { path: (p) => p.split('?')[0] };</script>
+  <script data-goatcounter="https://qrmote.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

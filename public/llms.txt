@@ -1,0 +1,273 @@
+# QRmote — Integration Specification for Games & AI Agents
+
+QRmote (`https://qrmote.web.app`) is an open-source, zero-install mobile web game controller.
+Any game (web, desktop, Unity, Godot, Python, C++, Rust, hardware) can display a compact QR code pointing to `https://qrmote.web.app/c?t=<topic>` and immediately receive real-time phone gamepad & gyroscope inputs over MQTT-over-WSS, with zero backend or signaling server required.
+
+---
+
+## 1. Controller URL & Query Parameters
+
+Base controller URL: `https://qrmote.web.app/c`
+(Visiting `https://qrmote.web.app/?t=...` automatically forwards to `/c` with the same query string.)
+
+Keep QR URLs minimal by passing only connection parameters (`t`, plus optional `b` for a non-default broker). Configure layout, widgets (`left`/`center`/`right`), touchpad/trackball/gyro streams, 4-way/8-way D-pad, tap buzz, D-pad stick mirroring, gyro Y inversion, debug tools, label, and accent color dynamically via `<topic>/cmd` once the controller connects.
+
+| Long Param | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `topic` | `t` | *(required)* | Base MQTT topic (trailing `/` stripped), e.g. `mygame-v1/7K4P9X`. Controller publishes to `<topic>/input` and subscribes to `<topic>/cmd`. Generate 6–8 random alphanumeric chars per session to avoid collisions on public brokers. |
+| `broker` | `b` | `wss://broker.hivemq.com:8884/mqtt` | Optional TLS WebSocket MQTT broker URL, or a short preset alias: `hivemq` (`h`), `mosquitto` (`m` -> `wss://test.mosquitto.org:8081`), or `emqx` (`e` -> `wss://broker.emqx.io:8084/mqtt`). Custom `wss://` URLs are also supported. |
+
+Example minimal QR URL (default HiveMQ broker):
+```
+https://qrmote.web.app/c?t=mygame-v1/7K4P9X
+```
+
+Example QR URL using a short broker alias (Mosquitto):
+```
+https://qrmote.web.app/c?t=mygame-v1/7K4P9X&b=mosquitto
+```
+
+*(Optional standalone fallbacks `l`/`layout`, `left`, `center`, `right`, `gyro`, `touchpad`, `trackball`, `dpad`, `n`/`name`, `r`/`rumble`, `d`/`debug` are parsed if `/c` is opened without a server, though games should configure the phone via `<topic>/cmd`.)*
+
+---
+
+## 2. MQTT-over-WSS Wire Protocol
+
+- **WebSocket subprotocol:** `"mqtt"`
+- **MQTT version:** MQTT 3.1.1 (protocol level `4`)
+- **CONNECT flags:** Clean Session = 1 (`0x02`), Keepalive = `25 s`
+- **Client ID:** `webpad_<8 lowercase hex>` (controller)
+- **Keepalive Ping:** `PINGREQ (0xC0 0x00)` every `15 s`
+- **QoS:** `0` for both `<topic>/input` (controller -> game) and `<topic>/cmd` (game -> controller)
+
+---
+
+## 3. Input Cadence, Quantization & Liveness
+
+- **Axes (`l: [x, y]`, `r: [x, y]`):** Clamped to `[-1.0, 1.0]`, `+X` right, `+Y` up, quantized to 2 decimal places (`0.01`).
+- **Continuous rate limit:** Configurable `rate` from **1 to 60 Hz** (default **40 Hz**, `25 ms` minimum spacing) with trailing-edge coalesce.
+- **Duplicate suppression:** Identical quantized JSON payloads suppressed for **500 ms**.
+- **Liveness heartbeat:** Guaranteed publish every **600 ms** while idle so the game's liveness watchdog never expires.
+- **Immediate bypass (0 ms):** Discrete button presses/releases, stick releases (snap to `[0, 0]`), handshake `hello`, and user settings changes (`cfg`) bypass rate limiting and duplicate suppression.
+- **Recommended game-side liveness timeout:** `1500 ms` to `2000 ms`. If no `<topic>/input` packet arrives within that window, zero all axes (`0`) and clear held buttons so characters stop safely.
+- **Security & enforced limits (`/c` & `mqtt-ws.js`):**
+  - Generate at least **6 random alphanumeric characters** per room topic on public brokers (or pass a private `wss://` broker via `b=`). `resolveBroker()` enforces `wss://` only.
+  - Incoming MQTT packets are capped at **8 KB** (32 KB rx buffer). `/c` rejects `/cmd` payloads **> 4 KB** before JSON parsing and rate-limits to **24 cmds/s** (80 ms remote rumble cooldown, 500 ms topic-redirect cooldown). Game receivers should reject `/input` payloads **> 2 KB** and validate `id` against `/^[a-zA-Z0-9_-]{1,16}$/`.
+  - `/cmd` `"topic"` redirects are restricted to the initial QR topic's namespace (`<joinTopic>/...` or same root prefix `<root>/...`) and reject `#`, `+`, whitespace, and `$` prefixes. All displayed remote strings strip ASCII control & BiDi override characters and render via `textContent`.
+
+---
+
+## 4. JSON Message Schemas
+
+### Controller -> Game (`<topic>/input`, QoS 0)
+Stateless full snapshot on every message (self-healing under QoS 0):
+```json
+{
+  "id": "k7p2",
+  "l": [-0.31, 0.53],
+  "r": [0, 0],
+  "b": ["1", "s"],
+  "tp": [0.34, -0.18],
+  "tb": [0.42, -0.15],
+  "wh": 14.00,
+  "wv": -3.00,
+  "g": [-0.14, 0.06, 0]
+}
+```
+- `id`: 4-char lowercase alphanumeric per-tab controller ID (e.g. `"k7p2"`), stable across brief WebSocket reconnects in the same tab. Use it to lock a slot to one phone, detect duplicates, target `/cmd` via `"to"`, or auto-assign multiple players from a single QR code.
+- `l`: `[lx, ly]` left stick / D-pad axes in `[-1.0, 1.0]` (`+X` right, `+Y` up). Gyroscope, trackball, and wheels never overwrite `l`—they stream independently on `g`, `tb`, `wh`, and `wv`.
+- `r`: `[rx, ry]` right stick axes in `[-1.0, 1.0]` (`+X` right, `+Y` up).
+- `b`: Sorted array of currently pressed canonical button codes (`[]` when none held; includes `"tp"`/`"tpl"`/`"tpr"` for touchpad taps, `"tb"` for stationary trackball quick-taps, and `"wh"`/`"wv"` for stationary wheel quick-taps).
+- `tp` *(optional, omitted only when finger is lifted)*: Center touchpad coordinates when `"touchpad"` is enabled in `center`. In `"abs"` or `"split"` mode: `[x, y]` in `[-1, 1]` for 1 finger or `[[x1, y1], [x2, y2]]` for 2 fingers. In `"delta"` mode: `[dx, dy]` relative trackpad delta since the previous frame (`[0, 0]` while held stationary on glass; omitted when lifted).
+- `tb` *(optional, omitted unless `"trackball"` is placed in `left`, `center`, or `right`)*: Independent virtual 3D trackball stream separate from `l`/`r`. In `"vel"` mode (default): `[vx, vy]` inertial flick-and-coast velocity in `[-1, 1]`. In `"delta"` mode: `[dx, dy]` per-frame spin delta (including coasting decay; omitted when zero). Quick taps (< 190 ms) on a stationary/slow orb emit `"tb"` in `b` (never fires when catching a fast spin).
+- `wh` / `wv` *(optional, omitted unless `"hwheel"` / `"vwheel"` is placed in `left`, `center`, or `right`)*: Cumulative continuous position in detent units (e.g. `14.00`, quantized to `0.01`, unbounded unless `min`/`max` are set). Self-healing under QoS 0 (`delta = wh - prevWh` never drifts). Phone runs local drag, coast inertia, magnetic detent snap, soft-stop rubber-banding, and zero-latency local haptic/audio ticks per integer crossing. Quick taps (< 190 ms) on a stationary/slow drum emit `"wh"` / `"wv"` in `b`.
+- `g` *(optional, omitted unless `/cmd` `gyro` is enabled)*: Independent gyroscope stream separate from `l`/`r`. In `"rate"` mode: `[yaw, pitch, roll]` angular velocity normalized to `[-1, 1]` (`180 deg/s` full scale). In `"tilt"` mode: `[x, y]` gimbal-lock-free gravity tilt in `[-1, 1]`.
+- `hello` *(optional integer, currently `1`)*: Protocol major version (`1`), included on initial connect, reconnect, and topic redirect so the game immediately knows to push its controller config over `<topic>/cmd`.
+- `cfg` *(optional object)*: Included on `hello` and whenever the player changes controller settings on the phone (`{ "layout": "ps", "gyro": false, "touchpad": "abs", "trackball": false, "dpad": 8, "rate": 40, "tapBuzz": true, "dpadStick": true, "invertGyroY": false }`), allowing the host to stay in sync.
+
+### Canonical Single-Character Button Codes (`b`)
+Face buttons use hardware-neutral compass positions so switching console layouts never breaks bindings:
+
+| Code | Canonical Position | PlayStation (`ps`) | Xbox (`xbox`) | Switch (`switch`/`retro`) | Minimal (`mini`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `s` | South (primary / jump) | Cross (X) | A | B | Cross (X) |
+| `e` | East (secondary / back) | Circle (O) | B | A | Circle (O) |
+| `w` | West (attack / action) | Square | X | Y | Square |
+| `n` | North (special) | Triangle | Y | X | Triangle |
+| `u` `d` `l` `r` | D-pad directions | Up / Down / Left / Right | Up / Down / Left / Right | Up / Down / Left / Right | hidden |
+| `1` `2` | Left bumper / trigger | L1 / L2 | LB / LT | L / ZL | hidden |
+| `3` `4` | Right bumper / trigger | R1 / R2 | RB / RT | R / ZR | hidden |
+| `-` `+` | Center left / right | Create / Options | View / Menu | - / + (Select / Start) | hidden (`↩ Back` on `wheel`) |
+| `tp` (`tpl`/`tpr`) | Touchpad click / split tap | Touchpad tap / double-tap-hold | opt-in via `center` | opt-in via `center` | opt-in via `center` |
+| `tb` / `wh` / `wv` | Trackball / Wheel click | Quick-tap (< 190 ms, stationary) on placed `trackball`, `hwheel`, or `vwheel` | — | — | — |
+
+### Game -> Controller (`<topic>/cmd`, QoS 0)
+Single unified partial-patch message. Send at connect (on `hello`) and anytime mid-session; omit any field you do not want to change:
+```json
+{
+  "to": "k7p2",
+  "topic": "mygame-v1/7K4P9X/p2",
+  "kick": "Room is full",
+  "prompt": { "title": "Controller in use", "text": "Replace P1?", "buttons": { "+": "Take over", "-": "Cancel" } },
+  "layout": "ps",
+  "left": ["dpad", "stick"],
+  "center": ["touchpad", "sys"],
+  "right": ["face", "stick"],
+  "touchpad": "abs",
+  "trackball": "vel",
+  "gyro": "rate",
+  "gyroGate": "",
+  "buttons": { "w": "◀", "e": "▶", "s": "Zoom", "n": "🔍", "-": "⏯", "+": "↺" },
+  "labels": { "+": "Restart" },
+  "dpad": 8,
+  "rate": 60,
+  "tapBuzz": true,
+  "dpadStick": true,
+  "invertGyroY": false,
+  "debug": false,
+  "color": "#22c55e",
+  "label": "P1 · Wave 3",
+  "rumble": "hit",
+  "vibrate": [40, 30, 80]
+}
+```
+- `to`: Optional target controller `id` (string or array of strings). If present and not matching the phone's `id`, the phone ignores the entire `/cmd` message. Omit to broadcast to all phones on the topic.
+- `topic`: Optional new base topic (trailing `/` stripped, max 128 chars, no `#`/`+`/spaces). Switches the phone in-place on the same WebSocket (unsubscribes old `<topic>/cmd`, subscribes `<newTopic>/cmd`, applies the rest of the `/cmd` patch, and immediately sends `hello: 1` on `<newTopic>/input`). Ideal for single-QR multiplayer lobbies.
+- `kick`: Optional `true` or reason string (max 120 chars). Cleanly disconnects the phone (stopping auto-reconnect so there is never a reconnect loop) and displays the reason with a Reconnect/Rejoin button (which rejoins the original QR topic with a fresh `id`).
+- `prompt`: Optional modal dialog object `{ "title": "...", "text": "...", "buttons": { "+": "Take over", "-": "Cancel" } }`, or `false`/`null` to dismiss (also auto-dismissed on `layout`, `topic`, or `kick`). Renders a centered frosted card over the controller; up to 4 buttons (first is primary accent; Unicode icons and `"✓ Take over"` icon+text auto-vectorize). Tapping a button sends a crisp 120 ms press/release pulse of its code in `b` (no new `/input` field needed). Useful for takeover confirmations, team/menu choices, or waiting notices (omit `buttons`).
+- `layout`: 1-word preset that sets the visual theme and default `left`, `center`, `right`, widget modes, and `buttons`:
+  - **Console:** `ps` (D-pad + twin sticks + center touchpad + 10 buttons), `xbox` (asymmetric sticks + D-pad + 10 buttons), `switch` (Switch Pro styling + 10 buttons), `retro` (D-pad + 4 face + L/R + Select/Start).
+  - **Focused:** `mini` (1 stick + 4 face), `trackball` (left 3D trackball `tb` + 4 face), `gyro` (left Gyro Attitude HUD + `gyro: "tilt"` + 4 face), `wheel` (center horizontal milled drum `hwheel` + `↩ Back`), `trackpad` (full-screen center `touchpad: "delta"`).
+- `left`: Optional array of 0, 1 (centered), or 2 (`[top-outer, bottom-inner]`) left-side widgets: `"stick"`, `"dpad"`, `"trackball"`, `"hwheel"`, `"vwheel"`, or `"gyro"` (renders the dedicated Gyro Attitude HUD indicator and auto-enables `gyro: "tilt"` unless `gyro` is specified).
+- `center`: Optional array of 0, 1, or 2 stacked center-column widgets: `"touchpad"`, `"trackball"`, `"hwheel"`, `"vwheel"`, `"gyro"` (Gyro Attitude HUD), and/or `"sys"` (`-`/`+` buttons). When both `left` and `right` are empty (`[]`), `"touchpad"`, `"trackball"`, `"hwheel"`, `"vwheel"`, and `"gyro"` expand into larger full-stage widgets (slightly reduced if paired with `"sys"`).
+- `right`: Optional array of 0, 1 (centered), or 2 (`[top-outer, bottom-inner]`) right-side widgets: `"face"`, `"stick"`, `"trackball"`, `"hwheel"`, or `"vwheel"`.
+- `touchpad`: Optional touchpad mode on `tp` (`"abs"` default 1–2 point absolute `[x, y]`, `"delta"` relative trackpad `[dx, dy]` emitting `[0, 0]` while held still and omitted on lift, `"split"` absolute + left/right tap codes `"tpl"`/`"tpr"`, or `false` to hide). Quick taps (< 190 ms) emit `"tp"` (or `"tpl"`/`"tpr"`) in `b`; double-tap-and-hold holds it until release.
+- `trackball`: Optional trackball output mode on `tb` (`"vel"` default inertial velocity `[vx, vy]`, `"delta"` per-frame spin delta `[dx, dy]` including coast decay, or `false` to remove any placed trackball widget). Quick taps (< 190 ms) when stationary emit `"tb"` in `b`.
+- `hwheel` / `vwheel`: Optional tuning object for `"hwheel"` (`wh`) or `"vwheel"` (`wv`), or `false` to remove: `{ "detent": 1, "step": 0.32, "friction": 5.5, "label": "GAMES", "pos": 0, "min": null, "max": null }`. Every field is optional (`detent: 1` enables magnetic integer snap + local haptic/audio click per integer crossing; `min`/`max` add rubber-band soft stops; `pos` jumps/resets the drum).
+- `gyro`: Optional gyroscope stream on `g` (strictly independent from `l`/`r`): `"rate"` (3-axis `[yaw, pitch, roll]` angular velocity for DualSense/Switch-style gyro aiming), `"tilt"` (2-axis `[x, y]` gravity tilt), or `false` (default, off).
+- `gyroGate`: Optional ratchet gate for `g`: `""` (default, always active while `gyro` is on), `"r"` (stream `g` only while touching the right stick), or `"tp"` (stream `g` only while touching the touchpad).
+- `buttons`: Optional full map of canonical button codes (`n, e, s, w, 1, 2, 3, 4, -, +`) to visible display text (max 16 chars, rendered safely via `textContent`). Any omitted button is hidden; if all shoulders (`1..4`) are omitted the top row collapses, and if only 1 face button is present it centers automatically. Common Unicode symbols automatically upgrade to crisp built-in monochrome vector SVGs — both standalone (`"↩"`) and as leading icon + text (`"↩ Back"`, `"🏠 Home"`, `"▶ Play"`): media controls (`▶`, `⏸`, `⏯`, `⏹`, `⏮`, `⏭`, `⏪`, `⏩`, `⏺`), PlayStation shapes (`△`, `○`, `✕`, `□`), arrows (`◀`, `▲`, `▼`, `←`, `→`, `↑`, `↓`), restart/back/redo (`↩`, `↰`, `↺`, `↻`, `🔄`), menu/home/audio (`☰`, `🏠`, `🔊`, `🔇`), and game icons (`⚡`, `🔍`, `🛡`, `🎯`, `★`, `✓`, `♥`, `➕`, `➖`) — with or without emoji variation selectors (`\uFE0F`).
+- `labels`: Optional partial label override on the active layout/preset (e.g. `{ "-": "⏯", "+": "↺", "1": "🛡", "2": "" }`). Setting a key to `""` or `null` hides just that button. Supports the same automatic Unicode-to-SVG icons as `buttons`.
+- `dpad`: `4` (pure cardinal Up/Down/Left/Right with zero diagonals—ideal for Light-Cycles, Pac-Man, Tetris) or `8` (default, allows diagonals).
+- `rate`: Max continuous axis update rate in Hz, clamped to `1..60` (default `40`). Discrete button events and stick releases still bypass throttling immediately.
+- `tapBuzz`: Boolean controlling built-in local tap buzz when pressing buttons or D-pad on the phone (independent of `/cmd` game rumble).
+- `dpadStick`: Boolean controlling whether D-pad presses also mirror onto the left stick vector `l: [x, y]` (default `true`).
+- `invertGyroY`: Boolean inverting vertical tilt (`g[1]`) in gyro tilt mode (default `false`).
+- `debug`: Boolean toggling developer tools inside the phone's settings drawer (`Drop link (3s)`, manual session form, live JSON preview).
+- `color`: Validated `#RGB` or `#RRGGBB` hex accent for the controller lightbar and highlights.
+- `label`: Updates the live green indicator text (rendered safely via `textContent`, max 32 chars).
+- `rumble`: Preset string `"tick"` (`[18]`), `"hit"` (`[45,25,45]`), `"heavy"` (`[90,35,130]`), `"boom"` (`[30,20,60,25,160]`), or `"stop"` (`0`).
+- `vibrate`: Single ms number or on/off ms array (clamped to <=10 segments and <=1000 ms total; `0` stops immediately). Uses `navigator.vibrate()` on Android and degrades to edge-flash + micro-shake + subtle Web Audio thump on iOS Safari. Best practice: send `/cmd` rumble only for game-world events (hits, pickups, crashes, wins), not to echo player button taps or turns back over the network.
+
+---
+
+## 5. Starter Receiver Code
+
+### Browser / JavaScript (zero dependencies via CORS-enabled module)
+```js
+import { MqttWssClient } from 'https://qrmote.web.app/mqtt-ws.js';
+
+const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+const topic = `mygame-v1/${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+const qrUrl = `https://qrmote.web.app/c?t=${topic}`;
+
+const input = { lx: 0, ly: 0, rx: 0, ry: 0, buttons: new Set(), connected: false, ownerId: null };
+let lastMsgAt = 0;
+
+const sendCmd = (patch) => client.publish(`${topic}/cmd`, JSON.stringify(patch));
+
+const client = new MqttWssClient({
+  brokerUrl: BROKER,
+  clientIdPrefix: 'game_',
+  onMessage: (_t, raw) => {
+    if (raw.length > 2048) return;
+    const msg = JSON.parse(raw);
+    const id = typeof msg.id === 'string' && /^[a-zA-Z0-9_-]{1,16}$/.test(msg.id) ? msg.id : null;
+    if (input.connected && input.ownerId && id && id !== input.ownerId) {
+      sendCmd({ to: id, kick: 'Controller slot is already in use' });
+      return;
+    }
+    const wasConnected = input.connected;
+    if (id) input.ownerId = id;
+    input.lx = Math.max(-1, Math.min(1, Number(msg.l?.[0]) || 0));
+    input.ly = Math.max(-1, Math.min(1, Number(msg.l?.[1]) || 0));
+    input.rx = Math.max(-1, Math.min(1, Number(msg.r?.[0]) || 0));
+    input.ry = Math.max(-1, Math.min(1, Number(msg.r?.[1]) || 0));
+    input.buttons = new Set(Array.isArray(msg.b) ? msg.b.slice(0, 32) : []);
+    input.connected = true;
+    lastMsgAt = performance.now();
+
+    // Push game config on connect or reconnect
+    if (!wasConnected || msg.hello) {
+      sendCmd({ layout: 'mini', dpad: 8, label: 'MyGame', color: '#00e5ff' });
+    }
+  },
+});
+client.subscribe(`${topic}/input`);
+client.connect();
+
+// Liveness watchdog (1500 ms)
+setInterval(() => {
+  if (input.connected && performance.now() - lastMsgAt > 1500) {
+    input.lx = input.ly = input.rx = input.ry = 0;
+    input.buttons.clear();
+    input.connected = false;
+    input.ownerId = null;
+  }
+}, 250);
+
+// Rumble helper
+const sendRumble = (preset = 'hit') => sendCmd({ rumble: preset });
+```
+
+### Python (`pip install paho-mqtt`)
+```python
+import json, re, time, paho.mqtt.client as mqtt
+
+TOPIC = "mygame-v1/7K4P9X"
+# QR URL: https://qrmote.web.app/c?t=mygame-v1/7K4P9X
+SAFE_ID = re.compile(r"^[a-zA-Z0-9_-]{1,16}$")
+state = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0, "b": set(), "owner_id": None, "last_ts": 0.0}
+
+def on_connect(client, _ud, _flags, _rc, _props=None):
+    client.subscribe(f"{TOPIC}/input", qos=0)
+
+def on_message(client, _ud, msg):
+    if len(msg.payload) > 2048:
+        return
+    data = json.loads(msg.payload.decode("utf-8"))
+    now = time.monotonic()
+    cid = data.get("id") if isinstance(data.get("id"), str) and SAFE_ID.match(data["id"]) else None
+    is_live = state["owner_id"] and (now - state["last_ts"] <= 1.5)
+    if is_live and cid and cid != state["owner_id"]:
+        client.publish(f"{TOPIC}/cmd", json.dumps({"to": cid, "kick": "Controller slot is already in use"}), qos=0)
+        return
+    if cid:
+        state["owner_id"] = cid
+    l_stick = data.get("l", [0.0, 0.0])
+    r_stick = data.get("r", [0.0, 0.0])
+    state["lx"] = max(-1.0, min(1.0, float(l_stick[0])))
+    state["ly"] = max(-1.0, min(1.0, float(l_stick[1])))
+    state["rx"] = max(-1.0, min(1.0, float(r_stick[0])))
+    state["ry"] = max(-1.0, min(1.0, float(r_stick[1])))
+    state["b"]  = set(data.get("b", [])[:32])
+    state["last_ts"] = now
+
+    if data.get("hello") or not is_live:
+        cfg = {"layout": "retro", "dpad": 4, "label": "MyGame", "color": "#00e5ff"}
+        client.publish(f"{TOPIC}/cmd", json.dumps(cfg), qos=0)
+
+client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, transport="websockets")
+client.tls_set()
+client.ws_set_options(path="/mqtt")
+client.on_connect = on_connect
+client.on_message = on_message
+client.connect("broker.hivemq.com", 8884, keepalive=25)
+client.loop_start()
+```
+
+### Multiplayer & Duplicate-Phone Pattern (Single QR Code)
+Display **one** room QR code pointing to `/c?t=mygame-v1/7K4P9X` and subscribe to `<room>/input` plus `<room>/p1/input`..`<room>/pN/input`:
+1. When a phone publishes on `<room>/input` with `"id": "k7p2"`, assign it the first open slot (remember `ownerId = "k7p2"` so QoS 0 retries stay idempotent) and reply on `<room>/cmd` with `{"to": "k7p2", "topic": "mygame-v1/7K4P9X/p1", "color": "#00e5ff", "label": "P1", "layout": "mini"}`.
+2. If all slots are occupied, reply on `<room>/cmd` with `{"to": "k7p2", "kick": "Room is full"}`.
+3. On each active slot `<room>/pN/input`, ignore packets whose `id !== slot.ownerId` and either reject (`{"to": otherId, "kick": "Slot already in use"}`) or confirm takeover via `{"to": otherId, "prompt": {"title": "Controller in use", "text": "Replace P1?", "buttons": {"+": "Take over", "-": "Cancel"}}}` — when `otherId` sends `b` containing `"+"`, kick the old `ownerId` and send the real layout (with `prompt: false`) to `otherId`; when `"-"`, kick `otherId`.
