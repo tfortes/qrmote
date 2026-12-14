@@ -1,6 +1,7 @@
 # QRmote — Integration Specification for Games & AI Agents
 
-QRmote (`https://qrmote.web.app`) is an open-source, zero-install mobile web game controller.
+QRmote (`https://qrmote.web.app`) is an open-source (Apache-2.0), zero-install mobile web game controller.
+Source repository: `https://github.com/tfortes/qrmote`
 Any game (web, desktop, Unity, Godot, Python, C++, Rust, hardware) can display a compact QR code pointing to `https://qrmote.web.app/c?t=<topic>` and immediately receive real-time phone gamepad & gyroscope inputs over MQTT-over-WSS, with zero backend or signaling server required.
 
 ---

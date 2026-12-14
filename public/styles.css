@@ -132,6 +132,19 @@ body {
   font-weight: 600;
 }
 
+.site-nav a.nav-github {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 2px;
+  border-bottom: none;
+}
+
+.site-nav a.nav-github svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+
 /* Primary action button */
 .btn-primary {
   display: inline-flex;
