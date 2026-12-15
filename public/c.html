@@ -6,8 +6,10 @@
   <meta name="theme-color" content="#0d1017" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QRmote" />
   <title>QRmote Controller</title>
   <meta name="description" content="Zero-install mobile web game controller powered by QRmote over MQTT-over-WSS." />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
   <style>
@@ -5783,6 +5785,11 @@
       openOnboarding();
     }
     connectMqtt();
+    if ('serviceWorker' in navigator) {
+      const registerSw = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if (document.readyState === 'complete') registerSw();
+      else window.addEventListener('load', registerSw, { once: true });
+    }
   </script>
   <script>window.goatcounter = { path: (p) => p.split('?')[0] };</script>
   <script data-goatcounter="https://qrmote.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
