@@ -158,49 +158,323 @@
       height: min(100dvh, calc(100vw * 9 / 16));
     }
 
-    .fs-exit-btn {
+    .fs-controls {
       display: none;
       position: absolute;
       top: max(12px, env(safe-area-inset-top));
       right: max(12px, env(safe-area-inset-right));
-      padding: 8px 14px;
+      align-items: center;
+      gap: 8px;
+      z-index: 12;
+    }
+
+    .fs-pill-btn {
+      padding: 8px 13px;
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(8, 11, 16, 0.78);
+      background: rgba(8, 11, 16, 0.8);
       color: var(--ink);
       font-family: inherit;
       font-size: var(--text-sm);
       font-weight: 600;
       cursor: pointer;
-      z-index: 10;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-
-    .canvas-frame:fullscreen .fs-exit-btn,
-    .canvas-frame:-webkit-full-screen .fs-exit-btn,
-    .canvas-frame.pseudo-fs .fs-exit-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: border-color 140ms ease-out, background-color 140ms ease-out;
     }
 
-    .controls-bar {
+    .fs-pill-btn:hover {
+      border-color: rgba(0, 229, 255, 0.55);
+      background: rgba(12, 18, 28, 0.92);
+    }
+
+    .fs-pill-btn[aria-pressed="true"] {
+      border-color: rgba(0, 229, 255, 0.6);
+      color: var(--accent);
+    }
+
+    .fs-qr-overlay {
+      display: none;
+      position: absolute;
+      top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+      right: max(12px, env(safe-area-inset-right));
+      width: 186px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(8, 11, 16, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      z-index: 11;
+    }
+
+    .fs-qr-title {
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px 16px;
-      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .fs-qr-count {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .fs-qr-box {
+      width: 136px;
+      height: 136px;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 8px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }
+
+    .fs-qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .fs-qr-overlay.full .fs-qr-box {
+      opacity: 0.45;
+      filter: grayscale(0.35);
+    }
+
+    .fs-qr-caption {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    .fs-qr-slots {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    .fs-slot-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 5px;
+      border-radius: 999px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .fs-slot-chip.connected {
+      color: var(--ink);
+      border-color: var(--slot-color);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .fs-slot-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--slot-color);
+      opacity: 0.45;
+    }
+
+    .fs-slot-chip.connected .fs-slot-dot {
+      opacity: 1;
+      box-shadow: 0 0 6px var(--slot-color);
+    }
+
+    .canvas-frame:fullscreen .fs-controls,
+    .canvas-frame:-webkit-full-screen .fs-controls,
+    .canvas-frame.pseudo-fs .fs-controls {
+      display: inline-flex;
+    }
+
+    .canvas-frame:fullscreen .fs-qr-overlay.open,
+    .canvas-frame:-webkit-full-screen .fs-qr-overlay.open,
+    .canvas-frame.pseudo-fs .fs-qr-overlay.open {
+      display: flex;
+    }
+
+    /* Non-fullscreen QRmote Feature Showcase Card */
+    .showcase-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: 14px;
       background: var(--surface);
       border: 1px solid var(--border);
+    }
+
+    .showcase-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .showcase-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .showcase-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .showcase-title-row h2 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .showcase-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+    }
+
+    .showcase-controls {
       font-size: var(--text-sm);
       color: var(--ink-muted);
     }
 
-    .controls-bar strong {
+    .showcase-subnote {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .feature-item {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .feature-item-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      font-weight: 700;
       color: var(--ink);
+    }
+
+    .feature-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 255, 0.2);
+    }
+
+    .feature-item p {
+      font-size: 0.81rem;
+      line-height: 1.48;
+      color: var(--ink-muted);
+    }
+
+    .feature-item code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      color: var(--code-fg);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .cmd-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+    }
+
+    .cmd-preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+    }
+
+    .cmd-preview-head strong {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      color: #ff8066;
+      font-weight: 600;
+    }
+
+    .cmd-preview-head a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .cmd-preview-head a:hover { text-decoration: underline; }
+
+    .cmd-preview pre {
+      margin: 0;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      line-height: 1.45;
+      color: var(--code-fg);
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
     /* 4-Player Scan-to-Join Dock */
@@ -383,6 +657,9 @@
       .game-tabs { width: 100%; grid-template-columns: repeat(2, 1fr); }
       .game-tabs span { padding: 8px 6px; text-align: center; font-size: 0.8rem; }
       .player-dock { grid-template-columns: minmax(0, 1fr); }
+      .feature-grid { grid-template-columns: minmax(0, 1fr); }
+      .fs-qr-overlay { width: 152px; padding: 10px; }
+      .fs-qr-box { width: 118px; height: 118px; }
     }
   </style>
 </head>
@@ -433,12 +710,40 @@
       <div class="stage-col">
         <div class="canvas-frame" id="canvasFrame">
           <canvas id="gameCanvas" width="960" height="540"></canvas>
-          <button type="button" class="fs-exit-btn" id="fsExitBtn" aria-label="Exit fullscreen">Exit fullscreen</button>
+          <div class="fs-controls">
+            <button type="button" class="fs-pill-btn" id="fsQrToggleBtn" aria-pressed="true" aria-label="Toggle Join QR overlay">Join QR · 0/2</button>
+            <button type="button" class="fs-pill-btn" id="fsExitBtn" aria-label="Exit fullscreen">Exit fullscreen</button>
+          </div>
+          <div class="fs-qr-overlay open" id="fsQrOverlay" aria-label="Scan QR code to join game">
+            <div class="fs-qr-title">
+              <span>Scan to join</span>
+              <span class="fs-qr-count" id="fsQrCount">0 / 2</span>
+            </div>
+            <div class="fs-qr-box" id="fsQrBox"></div>
+            <p class="fs-qr-caption" id="fsQrCaption">Scan with any phone</p>
+            <div class="fs-qr-slots" id="fsQrSlots"></div>
+          </div>
         </div>
-        <div class="controls-bar">
-          <div><strong id="gameTitle">Neon Marble Labyrinth:</strong> <span id="controlsHint"></span></div>
-          <span>Scan once: switching games auto-updates your phone layout</span>
-        </div>
+        <section class="showcase-panel" id="showcasePanel" aria-label="QRmote features showcased by this demo">
+          <div class="showcase-head">
+            <div class="showcase-title-group">
+              <div class="showcase-title-row">
+                <h2 id="gameTitle">Neon Marble Labyrinth</h2>
+                <span class="showcase-badge" id="gamePlayersBadge">1–2 Players</span>
+              </div>
+              <p class="showcase-controls" id="controlsHint"></p>
+            </div>
+            <span class="showcase-subnote">Scan once — switching games auto-updates phones via /cmd</span>
+          </div>
+          <div class="feature-grid" id="featureGrid"></div>
+          <div class="cmd-preview">
+            <div class="cmd-preview-head">
+              <span><strong>&lt;topic&gt;/cmd</strong> pushed on game switch</span>
+              <a href="/spec#schemas">Protocol schema →</a>
+            </div>
+            <pre id="cmdPreviewCode"></pre>
+          </div>
+        </section>
       </div>
 
       <aside class="player-dock" aria-label="Scan QR code to join">
@@ -490,13 +795,163 @@
     const joinQrLink = document.getElementById('joinQrLink');
     const slotsContainer = document.getElementById('slotsContainer');
     const gameTitle = document.getElementById('gameTitle');
+    const gamePlayersBadge = document.getElementById('gamePlayersBadge');
     const controlsHint = document.getElementById('controlsHint');
+    const featureGrid = document.getElementById('featureGrid');
+    const cmdPreviewCode = document.getElementById('cmdPreviewCode');
     const restartBtn = document.getElementById('restartBtn');
     const muteBtn = document.getElementById('muteBtn');
     const fsBtn = document.getElementById('fsBtn');
     const fsExitBtn = document.getElementById('fsExitBtn');
+    const fsQrToggleBtn = document.getElementById('fsQrToggleBtn');
+    const fsQrOverlay = document.getElementById('fsQrOverlay');
+    const fsQrBox = document.getElementById('fsQrBox');
+    const fsQrCount = document.getElementById('fsQrCount');
+    const fsQrCaption = document.getElementById('fsQrCaption');
+    const fsQrSlots = document.getElementById('fsQrSlots');
     const playWifiWarn = document.getElementById('playWifiWarn');
     let playBrokerTimer = null;
+    // null = auto (open while slots remain, auto-collapse when room is full); boolean = user override
+    let fsQrManualOpen = null;
+
+    const GAME_SHOWCASE_INFO = {
+      marble: {
+        playersBadge: '1–2 Players',
+        features: [
+          {
+            tag: 'gyro: "tilt"',
+            title: 'Tilt Gyro + Attitude HUD',
+            body: 'Replaces the left stick with <code>left: ["gyro"]</code> in continuous tilt mode, reading pitch/roll vectors from <code>g</code> with analog stick fallback.',
+          },
+          {
+            tag: '/cmd labels',
+            title: 'Live Phone Status HUD',
+            body: 'Pushes custom button names (<code>Hop</code>, <code>Brake</code>, <code>Restart</code>) and updates the controller’s top <code>label</code> with level, crystals, and timer.',
+          },
+          {
+            tag: 'rumble',
+            title: 'Multi-Tier Event Haptics',
+            body: 'Triggers distinct presets per surface: <code>tick</code> on wall/crystal taps, <code>hit</code> on bumpers and goals, and <code>heavy</code> on pits and lasers.',
+          },
+          {
+            tag: 'watchdog',
+            title: 'Fail-Safe Leveling & 2P Co-op',
+            body: 'Auto-levels the board on <code>1.5 s</code> heartbeat timeout, auto-assigns a 2nd scan to <code>P2</code>, and requires unanimous <code>+</code> Restart voting.',
+          },
+        ],
+      },
+      arena: {
+        playersBadge: '1–4 Players + Bots',
+        features: [
+          {
+            tag: 'twin-stick',
+            title: 'Twin-Stick + Custom Actions',
+            body: 'Pushes <code>layout: "xbox"</code> with <code>left: ["stick"]</code> for drift thrust, <code>right: ["face","stick"]</code> for aim, and labeled <code>Dash</code> / <code>Fire</code> buttons.',
+          },
+          {
+            tag: '/cmd topic',
+            title: 'Single-QR 4-Player Auto-Assign',
+            body: 'Everyone scans one lobby QR; the host redirects phones in-place to <code>/p1..p4</code> with matching ship <code>color</code>s while AI bots fill open seats.',
+          },
+          {
+            tag: 'rumble',
+            title: 'Per-Player Combat Feedback',
+            body: 'Sends targeted <code>hit</code> rumble on rams/pulses, <code>boom</code> on ring-outs, and pushes live knockout/winner <code>label</code> badges to each phone.',
+          },
+          {
+            tag: 'id + kick',
+            title: 'Slot Locking & Unanimous Restart',
+            body: 'Locks each seat to its 4-char tab <code>id</code>, politely rejects 5th+ phones via <code>kick</code>, and coordinates multi-phone <code>+</code> Restart votes.',
+          },
+        ],
+      },
+      cycles: {
+        playersBadge: '1–4 Players + Bots',
+        features: [
+          {
+            tag: 'dpad: 4',
+            title: '0 ms 4-Way Discrete D-Pad',
+            body: 'Locks the pad to cardinal <code>u/d/l/r</code> turns (no diagonal misfires) using QRmote’s zero-throttle immediate button bypass for crisp 90° cuts.',
+          },
+          {
+            tag: 'custom slots',
+            title: 'Focused Retro Layout',
+            body: 'Composes <code>layout: "retro"</code> with only <code>left: ["dpad"]</code> and <code>right: ["face"]</code> plus custom <code>Boost</code> and <code>Restart</code> labels.',
+          },
+          {
+            tag: 'rumble',
+            title: 'Targeted Crash & Win Haptics',
+            body: 'Fires <code>boom</code> rumble + <code>"Derezzed!"</code> status on trail impact and <code>hit</code> + win count on victory, routed per player topic.',
+          },
+          {
+            tag: '/cmd topic',
+            title: 'Instant Couch Drop-In',
+            body: 'One room QR handles 1–4 phones seamlessly; lookahead AI rivals keep matches lively solo and hand off lanes as friends scan in.',
+          },
+        ],
+      },
+      showcase: {
+        playersBadge: '1 Player',
+        features: [
+          {
+            tag: 'trackball: "vel"',
+            title: '60 Hz Virtual 3D Trackball',
+            body: 'Streams inertia-driven velocity vectors on <code>tb</code> at <code>rate: 60</code> Hz to drive Rodrigues 3D rotation with zero gimbal lock.',
+          },
+          {
+            tag: 'vector icons',
+            title: 'Auto-Rendered SVG Button Glyphs',
+            body: 'Sends <code>◀</code> and <code>▶</code> in <code>buttons</code> (rendered by <code>/c</code> as crisp vector icons) alongside <code>Zoom</code>, <code>Style</code>, and <code>Reset</code>.',
+          },
+          {
+            tag: 'live patch',
+            title: 'Model-Synced Theme & Haptics',
+            body: 'Switching 3D meshes pushes a partial <code>/cmd</code> patch updating the phone’s accent <code>color</code>, status <code>label</code>, and a <code>tick</code> click.',
+          },
+          {
+            tag: 'single-seat',
+            title: 'Exclusive Controller Lock',
+            body: 'Locks <code>P1</code> to the first phone’s tab <code>id</code> (<code>maxPlayers = 1</code>) and rejects additional scans cleanly so spectators cannot hijack the view.',
+          },
+        ],
+      },
+    };
+
+    function renderShowcaseInfo(id, meta) {
+      const info = GAME_SHOWCASE_INFO[id] || GAME_SHOWCASE_INFO.marble;
+      gameTitle.textContent = meta.title;
+      gamePlayersBadge.textContent = info.playersBadge;
+      controlsHint.textContent = `Controls: ${meta.controls}`;
+
+      featureGrid.innerHTML = '';
+      for (const f of info.features) {
+        const card = document.createElement('div');
+        card.className = 'feature-item';
+        const titleRow = document.createElement('div');
+        titleRow.className = 'feature-item-title';
+        const tag = document.createElement('span');
+        tag.className = 'feature-tag';
+        tag.textContent = f.tag;
+        titleRow.appendChild(tag);
+        titleRow.appendChild(document.createTextNode(f.title));
+        const desc = document.createElement('p');
+        desc.innerHTML = f.body;
+        card.appendChild(titleRow);
+        card.appendChild(desc);
+        featureGrid.appendChild(card);
+      }
+
+      const cmdSample = { layout: meta.layout };
+      if (meta.left) cmdSample.left = meta.left;
+      if (meta.center) cmdSample.center = meta.center;
+      if (meta.right) cmdSample.right = meta.right;
+      if (meta.gyro) cmdSample.gyro = meta.gyro;
+      if (meta.trackball) cmdSample.trackball = meta.trackball;
+      if (meta.dpad && meta.dpad !== 8) cmdSample.dpad = meta.dpad;
+      if (meta.rate && meta.rate !== 40) cmdSample.rate = meta.rate;
+      if (meta.buttons) cmdSample.buttons = meta.buttons;
+      cmdPreviewCode.textContent = JSON.stringify(cmdSample);
+    }
 
     // High-DPI logical 960x540 scaling
     function resizeCanvas() {
@@ -552,8 +1007,7 @@
       else activeGame = new MarbleGame(session, audio);
 
       const meta = activeGame.getMeta();
-      gameTitle.textContent = `${meta.title}:`;
-      controlsHint.textContent = meta.controls;
+      renderShowcaseInfo(id, meta);
       session.setGameConfig({
         layout: meta.layout,
         left: meta.left ?? null,
@@ -597,9 +1051,12 @@
 
       const joinUrl = session.getJoinUrl();
       if (joinQrBox.dataset.url !== joinUrl) {
-        joinQrBox.innerHTML = makeQrSvg(joinUrl);
+        const qrSvg = makeQrSvg(joinUrl);
+        joinQrBox.innerHTML = qrSvg;
         joinQrBox.dataset.url = joinUrl;
         joinQrLink.href = joinUrl;
+        fsQrBox.innerHTML = qrSvg;
+        fsQrBox.dataset.url = joinUrl;
       }
       joinQrCard.classList.toggle('full', roomFull);
       joinQrCaption.textContent = roomFull
@@ -607,6 +1064,32 @@
         : (maxSlots === 1
           ? 'Scan with your phone — locks to P1'
           : `One QR for everyone — auto-assigns P1–P${maxSlots}`);
+
+      // Sync fullscreen QR overlay & toggle button
+      const qrOpen = fsQrManualOpen !== null ? fsQrManualOpen : !roomFull;
+      fsQrOverlay.classList.toggle('open', qrOpen);
+      fsQrOverlay.classList.toggle('full', roomFull);
+      fsQrToggleBtn.setAttribute('aria-pressed', qrOpen ? 'true' : 'false');
+      fsQrToggleBtn.textContent = qrOpen
+        ? `Hide QR · ${connectedInGame}/${maxSlots}`
+        : `Join QR · ${connectedInGame}/${maxSlots}`;
+      fsQrCount.textContent = `${connectedInGame} / ${maxSlots}`;
+      fsQrCaption.textContent = roomFull
+        ? 'Room full — ready to play'
+        : (maxSlots === 1 ? 'Scan to control P1' : `Scan to join P1–P${maxSlots}`);
+
+      fsQrSlots.innerHTML = '';
+      for (let i = 0; i < maxSlots; i++) {
+        const p = session.players[i];
+        const chip = document.createElement('span');
+        chip.className = `fs-slot-chip${p.connected ? ' connected' : ''}`;
+        chip.style.setProperty('--slot-color', p.color);
+        const dot = document.createElement('span');
+        dot.className = 'fs-slot-dot';
+        chip.appendChild(dot);
+        chip.appendChild(document.createTextNode(p.name));
+        fsQrSlots.appendChild(chip);
+      }
 
       slotsContainer.innerHTML = '';
       for (let i = 0; i < maxSlots; i++) {
@@ -725,9 +1208,23 @@
 
     fsBtn.addEventListener('click', () => {
       if (isGameFullscreen()) exitGameFullscreen();
-      else enterGameFullscreen();
+      else {
+        fsQrManualOpen = null; // reset to smart auto-show when entering fullscreen
+        renderSlots();
+        enterGameFullscreen();
+      }
     });
     fsExitBtn.addEventListener('click', exitGameFullscreen);
+    fsQrToggleBtn.addEventListener('click', () => {
+      const currentlyOpen = fsQrOverlay.classList.contains('open');
+      fsQrManualOpen = !currentlyOpen;
+      renderSlots();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && canvasFrame.classList.contains('pseudo-fs')) {
+        exitGameFullscreen();
+      }
+    });
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement) {
         try { screen.orientation?.unlock?.(); } catch {}
